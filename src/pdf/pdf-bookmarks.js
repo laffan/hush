@@ -34,6 +34,7 @@ import {
   refreshBookmarkList, startBookmarkStamp, bookmarkStampKey, endBookmarkStamp,
 } from "../ui/bookmark-ui.js";
 import { setPdfBookmarkLookup, pdfBookmarksChanged } from "../links/bookmark-colors.js";
+import { openZoteroUrl, zoteroAppName } from "../zotero/zotero-helper-links.js";
 
 export { BOOKMARK_ICON, BOOKMARK_COLORS, closeBookmarkPopup };
 
@@ -235,12 +236,11 @@ export function attachPageHoverButtons(wrapper, pageNum, { zoteroAttKey, fileId 
   if (zoteroAttKey) {
     zBtn = document.createElement("button");
     zBtn.className = "pdf-page-zotero-btn";
-    zBtn.title = `Open page ${pageNum} in Zotero`;
+    zBtn.title = `Open page ${pageNum} in ${zoteroAppName()}`;
     zBtn.innerHTML = POPOUT_ICON;
     zBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const url = `zotero://open-pdf/library/items/${zoteroAttKey}?page=${pageNum}`;
-      import("@tauri-apps/plugin-opener").then(o => o.openUrl(url)).catch(() => window.open(url, "_blank"));
+      void openZoteroUrl(`zotero://open-pdf/library/items/${zoteroAttKey}?page=${pageNum}`);
     });
     wrapper.appendChild(zBtn);
   }

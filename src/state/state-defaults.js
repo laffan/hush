@@ -409,6 +409,9 @@ export function createDefaultSettings() {
     zoteroSnapshotRenderHeight: 1500,
     zoteroSnapshotDisplayHeight: 300,
     zoteroSnapshotQuality: 90,
+    // Where zotero:// links open: "zotero" or "zoteroHelper"
+    // (zotero/zotero-helper-links.js).
+    zoteroLinkApp: "zotero",
 
     // Privacy — dummy text mode
     privacyMode: "blackout", // "blackout" or "dummy"

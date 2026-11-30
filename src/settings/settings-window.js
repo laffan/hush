@@ -430,6 +430,7 @@ function bindAll() {
   bindNumber("zotero-snapshot-render-height", "zoteroSnapshotRenderHeight");
   bindNumber("zotero-snapshot-display-height", "zoteroSnapshotDisplayHeight");
   bindNumber("zotero-snapshot-quality", "zoteroSnapshotQuality");
+  bindSelect("setting-zotero-link-app", "zoteroLinkApp");
 
   // Shortcuts tab — click on shortcut-keys to record
   document.querySelectorAll(".shortcut-display .shortcut-keys").forEach(el => {

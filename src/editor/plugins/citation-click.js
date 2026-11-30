@@ -19,6 +19,7 @@
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { isIOS } from "../../settings/settings-ui.js";
+import { openZoteroUrl } from "../../zotero/zotero-helper-links.js";
 
 /** How long a ⌘-click keeps the pill it opened from rendered. Covers
  *  iPadOS's compatibility mouse events, which trail a tap by a few
@@ -67,15 +68,9 @@ const revealHoldFilter = EditorState.transactionFilter.of((tr) => {
 // press — ~0 ms apart on desktop, a few hundred ms on iPad.
 let lastOpen = { key: null, t: 0 };
 
-async function openUrl(url) {
-  if (typeof window !== "undefined" && window.__TAURI_INTERNALS__) {
-    try {
-      const opener = await import("@tauri-apps/plugin-opener");
-      await opener.openUrl(url);
-      return;
-    } catch (_) { /* fall through */ }
-  }
-  window.open(url, "_blank");
+/** Zotero, or Zotero Helper when Settings → Zotero says so. */
+function openUrl(url) {
+  return openZoteroUrl(url);
 }
 
 /**
@@ -104,7 +99,7 @@ async function openCitationMenu(url, citekey, anchor) {
     const { openZoteroLinkMenu } = await import("../../links/zotero-link-menu.js");
     openZoteroLinkMenu(target, anchor);
   } catch {
-    void openUrl(target); // fallback: open Zotero directly
+    void openUrl(target); // fallback: open Zotero (or Zotero Helper) directly
   }
 }
 

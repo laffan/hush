@@ -1,6 +1,7 @@
 /**
- * Zotero settings tab — credentials, reference download, and PDF
- * snapshot tuning. Extracted from settings-tabs.js.
+ * Zotero settings tab — credentials, where Zotero links open (Zotero or
+ * Zotero Helper — zotero/zotero-helper-links.js), reference download,
+ * and PDF snapshot tuning. Extracted from settings-tabs.js.
  */
 
 import { escAttr } from "./settings-tabs.js";
@@ -28,6 +29,19 @@ export function renderZoteroTab(settings) {
         </div>
         <button id="zotero-test-btn" class="zotero-test-btn">Test Connection</button>
         <div id="zotero-test-status" class="zotero-status"></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h2>Opening Zotero Links</h2>
+      <p class="settings-help">
+        Where citations, Zotero links, highlights and a PDF's page buttons open. Zotero Helper opens the PDF at the page or highlight, and downloads it first if it isn't on this device; it has to be installed here and set up with the same Zotero library.
+      </p>
+      <div class="settings-row">
+        <label>Open Zotero links in</label>
+        <select id="setting-zotero-link-app">
+          <option value="zotero" ${s.zoteroLinkApp !== "zoteroHelper" ? "selected" : ""}>Zotero</option>
+          <option value="zoteroHelper" ${s.zoteroLinkApp === "zoteroHelper" ? "selected" : ""}>Zotero Helper</option>
+        </select>
       </div>
     </div>
     <div class="settings-section">

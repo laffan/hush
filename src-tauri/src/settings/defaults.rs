@@ -292,6 +292,9 @@ pub fn default_zotero_snapshot_display_height() -> u32 {
 pub fn default_zotero_snapshot_quality() -> u32 {
     90
 }
+pub fn default_zotero_link_app() -> String {
+    "zotero".to_string()
+}
 pub fn default_shortcut_strikethrough() -> String {
     "Mod+-".to_string()
 }

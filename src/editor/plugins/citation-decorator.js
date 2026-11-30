@@ -31,6 +31,7 @@ import { focusSentenceBounds } from "./focus-mode.js";
 import { attachCitationOpen, createCitationClickHandler } from "./citation-click.js";
 // Static: the file picker has to open inside the click that asked for it.
 import { importFileIntoPdf, importPdfFileForReference, referencePdfMeta } from "../../pdf/pdf-manual-import.js";
+import { openZoteroUrl, zoteroAppName } from "../../zotero/zotero-helper-links.js";
 
 // Keep in sync with CITE_RE in doc-export-modal.js and is_citekey_char
 // in src-tauri/src/typst_export/markdown.rs.
@@ -111,15 +112,9 @@ function cancelHide() {
   hideTimer = null;
 }
 
-async function openUrl(url) {
-  if (typeof window !== "undefined" && window.__TAURI_INTERNALS__) {
-    try {
-      const opener = await import("@tauri-apps/plugin-opener");
-      await opener.openUrl(url);
-      return;
-    } catch (_) { /* fall through */ }
-  }
-  window.open(url, "_blank");
+/** Zotero, or Zotero Helper when Settings → Zotero says so. */
+function openUrl(url) {
+  return openZoteroUrl(url);
 }
 
 function sanitizeFilename(s) {
@@ -288,7 +283,7 @@ async function buildCardContent(el, citekey, url, appState) {
 
   const zoteroUrl = url || (ref ? `zotero://select/library/items/${ref.key}` : null);
   if (zoteroUrl) {
-    actions.appendChild(makeBtn("View in Zotero", (e) => {
+    actions.appendChild(makeBtn(`View in ${zoteroAppName()}`, (e) => {
       e.preventDefault();
       void openUrl(zoteroUrl);
       destroyCard();

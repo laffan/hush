@@ -21,6 +21,7 @@ import { loadReferences, loadCollections, fuzzySearch } from "../zotero.js";
 import { createLibraryBrowser } from "./library-browser.js";
 import { getAnnotations, groupByColor, libraryHighlightCounts } from "../zotero-annotations.js";
 import { startTextDrag } from "../pane/text-drag.js";
+import { openZoteroUrl, zoteroAppName } from "./zotero-helper-links.js";
 
 /** Clean up the raw highlight string Zotero pulled out of the PDF.
  *  Two cosmetic passes: collapse runs of line breaks into single
@@ -417,7 +418,9 @@ function buildAnnotationRow(pane, ann) {
   // Meta row: the page label is a clickable Zotero link; type (if any)
   // follows as plain text; "Open in Zotero" at the end of every row opens
   // the PDF at the annotation itself, so it's one click from the pane
-  // rather than a drag out and a click on the dropped citation.
+  // rather than a drag out and a click on the dropped citation. Both go
+  // to Zotero Helper instead when Settings → Zotero says so, and the
+  // label names it.
   {
     const metaRow = h("div", "zh-annot-meta");
     if (ann.pageLabel) {
@@ -436,8 +439,9 @@ function buildAnnotationRow(pane, ann) {
     const openLink = document.createElement("a");
     openLink.className = "zh-annot-open";
     openLink.href = pdfLink(pane.zotero.attKey, ann.pageLabel || null, ann.key);
-    openLink.textContent = "Open in Zotero";
-    openLink.title = "Open the PDF in Zotero at this highlight";
+    const app = zoteroAppName();
+    openLink.textContent = `Open in ${app}`;
+    openLink.title = `Open the PDF in ${app} at this highlight`;
     attachExternalLinkHandler(openLink);
     metaRow.appendChild(openLink);
     row.appendChild(metaRow);
@@ -499,20 +503,15 @@ function pdfLink(attKey, page, annotationKey) {
 
 /** Tauri webviews don't navigate plain `<a href>` anchors with custom
  *  schemes — they swallow the click. Hand the URL to the opener plugin
- *  instead (with a `window.open` fallback for browser dev). */
+ *  instead (zotero-helper-links.js: Zotero, or Zotero Helper). The
+ *  anchor keeps the `zotero://` link, which a drag carries as text. */
 function attachExternalLinkHandler(anchor) {
   // Stop the parent row's pointerdown drag handler from kicking in.
   anchor.addEventListener("pointerdown", (e) => e.stopPropagation());
-  anchor.addEventListener("click", async (e) => {
+  anchor.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const url = anchor.href;
-    try {
-      const opener = await import("@tauri-apps/plugin-opener");
-      await opener.openUrl(url);
-    } catch {
-      window.open(url, "_blank");
-    }
+    void openZoteroUrl(anchor.getAttribute("href"));
   });
 }
 

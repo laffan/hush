@@ -8,7 +8,8 @@
  * thumbnails; the outline, bookmarks and find; pages per screen (fit
  * one / two / three); scroll direction; paged / continuous; folding;
  * zoom (− and + as a group, the zoom or fit to their right) — then the
- * Zotero title and author, the page indicator and Open in Zotero.
+ * Zotero title and author, the page indicator and Open in Zotero (or
+ * Zotero Helper — zotero/zotero-helper-links.js).
  *
  * A button that stands for a keyboard shortcut names it in
  * `data-shortcut` (a settings key, or a fixed combo such as "Mod+="),
@@ -20,6 +21,7 @@ import {
   FIT_ONE_ICON, FIT_TWO_ICON, FIT_THREE_ICON,
   FOLD_ICON, FILTER_ICON, PAGED_ICON, CONTINUOUS_ICON, OUTLINE_ICON, SEARCH_ICON,
 } from "./pdf-viewer-icons.js";
+import { openZoteroUrl, zoteroAppName } from "../zotero/zotero-helper-links.js";
 
 /** Fill the toolbar's centered title/author slot (Zotero metadata). */
 export function applyToolbarInfo(toolbarInfo, title, author) {
@@ -38,25 +40,21 @@ export function applyToolbarInfo(toolbarInfo, title, author) {
   }
 }
 
-/** Show the bar's Open in Zotero for an attachment key (none: hidden). */
+/** Show the bar's Open in Zotero for an attachment key (none: hidden),
+ *  named for the app Settings → Zotero opens links in. */
 export function showZoteroLink(link, attKey) {
   link.href = attKey ? `zotero://open-pdf/library/items/${attKey}` : "";
+  link.textContent = `Open in ${zoteroAppName()} ↗`;
   link.style.display = attKey ? "" : "none";
 }
 
 /** Open in Zotero opens the PDF there at the page in view. */
 export function wireZoteroLink(link, getAttKey, getPage) {
-  link.addEventListener("click", async (e) => {
+  link.addEventListener("click", (e) => {
     e.preventDefault();
     const attKey = getAttKey();
     if (!attKey) return;
-    const url = `zotero://open-pdf/library/items/${attKey}?page=${getPage()}`;
-    try {
-      const opener = await import("@tauri-apps/plugin-opener");
-      await opener.openUrl(url);
-    } catch {
-      window.open(url, "_blank");
-    }
+    void openZoteroUrl(`zotero://open-pdf/library/items/${attKey}?page=${getPage()}`);
   });
 }
 
@@ -137,7 +135,7 @@ export function buildPdfToolbar() {
 
   const zoteroLink = document.createElement("a");
   zoteroLink.className = "pdf-zotero-link";
-  zoteroLink.textContent = "Open in Zotero ↗";
+  zoteroLink.textContent = `Open in ${zoteroAppName()} ↗`;
   zoteroLink.style.display = "none";
 
   toolbar.append(

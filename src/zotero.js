@@ -7,6 +7,7 @@
 
 import { fetchAllAnnotations, fetchCollections, fetchReferences, testZoteroConnection, throwIfCancelled } from "./zotero/api.js";
 import { saveLibraryHighlights } from "./zotero-annotations.js";
+import { openZoteroUrl, zoteroAppName } from "./zotero/zotero-helper-links.js";
 
 // Re-exported so the settings window and the sidebar's background
 // updater keep importing the Zotero surface from one place.
@@ -247,13 +248,13 @@ export async function openZoteroModal(view, state) {
         <label class="zotero-option">
           <input type="radio" name="zotero-target" value="item" checked />
           <span>Item</span>
-          <a class="zotero-preview-link" href="zotero://select/library/items/${ref.key}" title="Open in Zotero">↗</a>
+          <a class="zotero-preview-link" href="zotero://select/library/items/${ref.key}" title="Open in ${zoteroAppName()}">↗</a>
         </label>
         ${hasAttachments ? ref.attachments.map(att => `
           <label class="zotero-option">
             <input type="radio" name="zotero-target" value="att-${att.key}" data-is-pdf="${att.isPdf}" />
             <span>${escHtml(att.title)}</span>
-            <a class="zotero-preview-link" href="zotero://${att.isPdf ? "open-pdf" : "select"}/library/items/${att.key}" title="Open in Zotero">↗</a>
+            <a class="zotero-preview-link" href="zotero://${att.isPdf ? "open-pdf" : "select"}/library/items/${att.key}" title="Open in ${zoteroAppName()}">↗</a>
           </label>
         `).join("") : ""}
       </div>
@@ -279,6 +280,17 @@ export async function openZoteroModal(view, state) {
       <div class="zotero-status zotero-insert-status"></div>
     `;
     detailEl.classList.remove("hidden");
+
+    // The ↗ previews: opened by hand, since a webview swallows a click on
+    // a custom-scheme anchor — in Zotero, or Zotero Helper when Settings →
+    // Zotero says so (zotero/zotero-helper-links.js).
+    detailEl.querySelectorAll(".zotero-preview-link").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void openZoteroUrl(a.getAttribute("href"));
+      });
+    });
 
     detailEl.querySelectorAll('input[name="zotero-target"]').forEach(radio => {
       radio.addEventListener("change", () => {

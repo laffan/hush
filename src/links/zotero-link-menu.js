@@ -6,7 +6,10 @@
  * destinations, so the click no longer jumps straight to the Zotero
  * app. Instead a small menu opens at the click point:
  *
- *   - "Open in Zotero"  — the old behaviour (OS opener).
+ *   - "Open in Zotero"  — the old behaviour (OS opener). With Settings →
+ *     Zotero → Open Zotero links in set to Zotero Helper, it reads "Open
+ *     in Zotero Helper" and opens the link there instead
+ *     (zotero/zotero-helper-links.js).
  *   - "Open in Hush"    — when the link's item resolves to a PDF that's
  *     already in the desk's collection (the PDF registry), opens it in
  *     the main viewer, honouring the link's `?page=` anchor.
@@ -35,6 +38,7 @@ import { addPdfAliasToProject } from "../state/state-pdf-aliases.js";
 // user activation.
 import { importFileIntoPdf, importPdfFileForReference, referencePdfMeta } from "../pdf/pdf-manual-import.js";
 import { applyTooltip } from "../tooltips.js";
+import { openZoteroUrl, zoteroAppName } from "../zotero/zotero-helper-links.js";
 
 const OPEN_ICON = `<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5H2v7.5h7.5V7"/><path d="M7 1.5h3.5V5"/><path d="M10.5 1.5 5.5 6.5"/></svg>`;
 
@@ -164,13 +168,9 @@ function positionMenu(el, anchor) {
 
 // ── Actions ─────────────────────────────────────────────────────────
 
-async function openInZotero(url) {
-  try {
-    const opener = await import("@tauri-apps/plugin-opener");
-    await opener.openUrl(url);
-  } catch {
-    window.open(url, "_blank");
-  }
+/** Zotero, or Zotero Helper when Settings → Zotero says so. */
+function openInZotero(url) {
+  return openZoteroUrl(url);
 }
 
 /** Open a Hush PDF at an optional page — mirrors openPdfAtBookmark:
@@ -283,15 +283,16 @@ function importAction(page, projectId, source, run) {
 
 /**
  * Open the tooltip menu for a `zotero://` link. Always offers "Open in
- * Zotero"; the Hush row fills in asynchronously once the link resolves
- * against the PDF registry / reference cache.
+ * Zotero" (or "Open in Zotero Helper"); the Hush row fills in
+ * asynchronously once the link resolves against the PDF registry /
+ * reference cache.
  */
 export async function openZoteroLinkMenu(url, anchor) {
   const parsed = parseZoteroUrl(url);
   const el = document.createElement("div");
   el.className = "zotero-link-menu";
 
-  const zRow = makeRow("Open in Zotero", () => {
+  const zRow = makeRow(`Open in ${zoteroAppName()}`, () => {
     closeZoteroLinkMenu();
     void openInZotero(url);
   });

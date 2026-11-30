@@ -15,12 +15,15 @@
  * tinted with the highlight's colour when the link names one of this
  * PDF's annotations. A press on a pill for this PDF moves the viewer to
  * the page (to the highlight, when it names one) instead of leaving for
- * Zotero; a link to another PDF still opens Zotero.
+ * Zotero; a link to another PDF still opens Zotero (or Zotero Helper,
+ * when Settings → Zotero says so — zotero/zotero-helper-links.js).
  *
  * Other links open in the system browser, never in the webview: every
  * click on one is cancelled, and only an http(s) or zotero: target is
  * handed on.
  */
+
+import { openZoteroUrl, zoteroAppName } from "../zotero/zotero-helper-links.js";
 
 const PAGE_ICON = `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg>`;
 
@@ -73,6 +76,9 @@ export function attachNotesTab({ content, title, annotationColor, followPdfLink 
     const pdfLink = parseZoteroPdfLink(href);
     if (pdfLink && followPdfLink?.(pdfLink)) return;
     if (!/^(https?|zotero):/i.test(href)) return;
+    // A Zotero link this viewer can't follow (another PDF): Zotero, or
+    // Zotero Helper when Settings → Zotero says so.
+    if (/^zotero:/i.test(href)) { void openZoteroUrl(href); return; }
     import("@tauri-apps/plugin-opener")
       .then((m) => m.openUrl(href))
       .catch(() => window.open(href, "_blank"));
@@ -100,7 +106,7 @@ export function attachNotesTab({ content, title, annotationColor, followPdfLink 
       if (!link) continue;
       a.classList.add("pdf-notes-pill");
       a.removeAttribute("style"); // the renderer's inline link colour
-      a.title = link.page ? `Page ${link.page}` : "Open in Zotero";
+      a.title = link.page ? `Page ${link.page}` : `Open in ${zoteroAppName()}`;
       const color = link.annotation ? annotationColor?.(link.annotation) : undefined;
       if (color) a.style.setProperty("--pill-color", color);
       a.insertAdjacentHTML("afterbegin", `<span class="pdf-notes-pill-icon">${PAGE_ICON}</span>`);
