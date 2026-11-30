@@ -33,29 +33,32 @@ export function rowColorRgba(key) {
   return entry ? entry.rgba : null;
 }
 
+/** The color palette's markup — a "clear" swatch, then one per
+ *  ROW_COLORS entry, each carrying its key in `data-color-key` (empty
+ *  for clear). `currentKey` highlights the active swatch (pass `null` to
+ *  highlight "clear", or `undefined` to highlight nothing — used by the
+ *  multi-select view when the selection has mixed colors). The To-do
+ *  list draws it into its rows' markup (todo/todo-item-html.js). */
+export function colorPaletteHtml(currentKey) {
+  const swatch = (key, cls, title, style = "") => `<button type="button" class="tree-row-color-swatch${cls}${currentKey === key ? " active" : ""}" data-color-key="${key || ""}" title="${title}"${style}></button>`;
+  return `<div class="tree-row-menu-colors">${swatch(null, " tree-row-color-clear", "Clear color")}${
+    ROW_COLORS.map((c) => swatch(c.key, "", c.key[0].toUpperCase() + c.key.slice(1), ` style="--swatch-color: ${c.swatch}"`)).join("")
+  }</div>`;
+}
+
 /** Build the color-palette element used by both the row menu and the
- *  multi-select view. `currentKey` highlights the active swatch (pass
- *  `null` to highlight "clear", or `undefined` to highlight nothing —
- *  used by the multi-select view when the selection has mixed colors).
+ *  multi-select view (`currentKey` as for `colorPaletteHtml`).
  *  `onPick(colorKey)` fires with the chosen key, or `null` for clear. */
 export function createColorPalette(currentKey, onPick) {
-  const palette = document.createElement("div");
-  palette.className = "tree-row-menu-colors";
-  const clear = document.createElement("button");
-  clear.type = "button";
-  clear.className = "tree-row-color-swatch tree-row-color-clear" + (currentKey === null ? " active" : "");
-  clear.title = "Clear color";
-  clear.addEventListener("click", (e) => { e.stopPropagation(); onPick(null); });
-  palette.appendChild(clear);
-  for (const c of ROW_COLORS) {
-    const sw = document.createElement("button");
-    sw.type = "button";
-    sw.className = "tree-row-color-swatch" + (currentKey === c.key ? " active" : "");
-    sw.style.setProperty("--swatch-color", c.swatch);
-    sw.title = c.key[0].toUpperCase() + c.key.slice(1);
-    sw.addEventListener("click", (e) => { e.stopPropagation(); onPick(c.key); });
-    palette.appendChild(sw);
-  }
+  const wrap = document.createElement("div");
+  wrap.innerHTML = colorPaletteHtml(currentKey);
+  const palette = wrap.firstElementChild;
+  palette.addEventListener("click", (e) => {
+    const sw = e.target instanceof Element ? e.target.closest(".tree-row-color-swatch") : null;
+    if (!sw) return;
+    e.stopPropagation();
+    onPick(sw.dataset.colorKey || null);
+  });
   return palette;
 }
 

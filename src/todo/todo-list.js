@@ -19,9 +19,13 @@
  * A to-do is a status toggle, a title, a markdown note (todo-notes.js)
  * and sub-to-dos, each with the same toggle and the same Start timer as
  * a to-do (todo-status.js). Clicking a to-do opens it: its note becomes
- * an editor and all its sub-to-dos show. A closed one shows only the
- * sub-to-dos under way — the primed or active ones that put it in the
- * top block.
+ * an editor, its sub-to-dos show, and at its foot are Create Document
+ * (while it has no file) and the colour palette. A closed one shows its
+ * note in full and keeps its sub-to-dos out of sight, unless it is the
+ * active one (itself or through a sub-to-do).
+ *
+ * To-dos are grouped by desk — Unassigned first (no desk, or a desk
+ * that is gone), then each desk that has any.
  *
  * Keys in a title: Enter adds an item below, Backspace in an empty one
  * removes it, ↑ / ↓ at either end step between items, Tab goes to the
@@ -44,8 +48,9 @@ import { wireTodoDrag } from "./todo-drag.js";
 import {
   readTodos, subsOf, linkedNode, fileTodo, patchInPlace, patchSubInPlace, commitSoon, flushTodos, addTodo,
   removeTodo, addSubs, removeSub, pruneEmptySubs, makeSub, clickTodo, startTimerFor, setTodoDesk, linkTodoFile,
-  unlinkTodoFile, createTodoFile,
+  unlinkTodoFile, createTodoFile, setTodoColor,
 } from "./todo-store.js";
+import { rowColorRgba } from "../sidebar/files-panel-row-menu.js";
 import { openTodoSearch } from "./todo-search.js";
 import { statusOf, clickAction } from "./todo-status.js";
 import { CROSS, paintStatus, previewStatus, bodyHtml, fileSectionHtml } from "./todo-item-html.js";
@@ -189,7 +194,7 @@ export function mountTodoList(state, el, {
     if (field === "notes") { editors.get(li)?.focus(at); return; }
     const f = field === "sub"
       ? li.querySelector(`.todo-sub[data-sub-id="${CSS.escape(subId || "")}"] .todo-sub-title`)
-      : li.querySelector(":scope > .todo-main > .todo-title");
+      : li.querySelector(":scope > .todo-main > .todo-head > .todo-title");
     if (!f) return;
     f.focus();
     const pos = at === "end" || at == null ? f.value.length : at;
@@ -225,7 +230,7 @@ export function mountTodoList(state, el, {
   /** The file section's draft becomes a to-do — its title, the note
    *  typed so far, and `checklist` — on the file's desk. Returns it. */
   function materialize(li, { notes = "", checklist = [] } = {}) {
-    const title = li.querySelector(":scope > .todo-main > .todo-title")?.value.trim() || "";
+    const title = li.querySelector(":scope > .todo-main > .todo-head > .todo-title")?.value.trim() || "";
     const t = addTodo(state, ctx.deskId, { title, notes, fileId: ctx.fileId, fileType: ctx.type, checklist });
     li.dataset.id = t.id;
     li.classList.remove("is-draft");
@@ -245,9 +250,9 @@ export function mountTodoList(state, el, {
     commitSoon(state);
   }
 
+  /** A new to-do on `deskId` (null: Unassigned), after `afterId`. */
   function add(deskId, afterId = null) {
-    if (!deskId) return;
-    const t = addTodo(state, deskId, { afterId });
+    const t = addTodo(state, deskId || null, { afterId });
     openId = t.id;
     render({ id: t.id, field: "title" });
   }
@@ -284,11 +289,34 @@ export function mountTodoList(state, el, {
     }
   });
 
+  /** The desk a new to-do next to `item` goes to: its group's (Unassigned
+   *  for that group, which also holds to-dos whose desk is gone), else —
+   *  in the top block — its own. */
+  const deskNear = (item, todo) => {
+    const g = item.closest(".todo-group");
+    return g ? g.dataset.deskId || null : todo.deskId;
+  };
+
+  /** A swatch of an open row's palette: the colour is drawn in place —
+   *  the row's tint, the ring on the swatch — and saved behind it. */
+  function pickColor(item, swatch) {
+    const todo = todoOf(item);
+    if (!todo) return;
+    const key = swatch.dataset.colorKey || null;
+    const tint = rowColorRgba(key);
+    if (tint) item.style.setProperty("--todo-tint", tint);
+    else item.style.removeProperty("--todo-tint");
+    for (const s of swatch.parentElement.children) s.classList.toggle("active", s === swatch);
+    void setTodoColor(state, todo.id, key);
+  }
+
   // ── Clicks ──
   el.addEventListener("click", async (e) => {
     const t = e.target instanceof Element ? e.target : null;
     const btn = t?.closest("[data-act]");
     const item = itemOf(t);
+    const swatch = t?.closest(".todo-foot .tree-row-color-swatch");
+    if (swatch && item) { pickColor(item, swatch); return; }
     if (!btn || !el.contains(btn)) {
       // A click anywhere on a row opens it: on a sub-to-do, into that
       // one; on the note, into the note; anywhere else, the title.
@@ -297,7 +325,7 @@ export function mountTodoList(state, el, {
       const sub = t.closest(".todo-sub");
       if (sub) sub.querySelector(".todo-sub-title")?.focus();
       else if (t.closest(".todo-notes-preview, .todo-notes-field")) editors.get(item)?.focus();
-      else item.querySelector(":scope > .todo-main > .todo-title")?.focus();
+      else item.querySelector(":scope > .todo-main > .todo-head > .todo-title")?.focus();
       return;
     }
     const act = btn.dataset.act;
@@ -306,7 +334,11 @@ export function mountTodoList(state, el, {
     if (act === "drag") return; // the grip's press is the drag's (todo-drag.js)
     if (act === "close") { onClose?.(); return; }
     if (act === "toggle-completed") { showCompleted = !showCompleted; render(); return; }
-    if (act === "add-here") { add(btn.closest(".todo-group")?.dataset.deskId); return; }
+    if (act === "add-here") {
+      const g = btn.closest(".todo-group");
+      if (g) add(g.dataset.deskId || null);
+      return;
+    }
     if (act === "sub-add" && item) { addSub(item); return; }
     if (!todo) return; // the draft has nothing else to act on
     if (act === "cycle") {
@@ -505,7 +537,7 @@ export function mountTodoList(state, el, {
     if (e.key === "Enter" && !mods && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       // In the list, a new to-do below; in the file section, the note.
-      if (inList && todo) add(todo.deskId, todo.id);
+      if (inList && todo) add(deskNear(item, todo), todo.id);
       else editors.get(item)?.focus();
     } else if (inList && todo && e.key === "Backspace" && !mods && !f.value && !(todo.notes || "") && !subsOf(todo).length) {
       e.preventDefault();
@@ -536,7 +568,7 @@ export function mountTodoList(state, el, {
   function onNotesKey(e, item, mods) {
     if (e.key !== "Tab" || mods) return;
     e.preventDefault();
-    if (e.shiftKey) { item.querySelector(":scope > .todo-main > .todo-title")?.focus(); return; }
+    if (e.shiftKey) { item.querySelector(":scope > .todo-main > .todo-head > .todo-title")?.focus(); return; }
     const first = item.querySelector(".todo-sub-title");
     if (first) { first.focus(); first.setSelectionRange(first.value.length, first.value.length); }
     else item.querySelector(".todo-sub-add")?.focus();

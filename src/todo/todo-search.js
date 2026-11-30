@@ -1,7 +1,8 @@
 /**
  * The to-do's magnifying glass: find a desk or a file, across every
- * desk, and pick it. A desk moves the to-do there; a file links it (and
- * moves the to-do to the file's desk). Mounted inside the panel, under
+ * desk, and pick it. A desk moves the to-do there — "Unassigned", first,
+ * takes it off its desk; a file links it (and moves the to-do to the
+ * file's desk). Mounted inside the panel, under
  * the row it was opened from; ↑ / ↓ and Enter, or a click, pick;
  * Escape or a press outside closes it.
  *
@@ -10,6 +11,7 @@
  */
 import { escHtml, leafIcon, typeIcons } from "../sidebar/files-panel-shared.js";
 import { allDeskLeaves } from "../state/cross-desk.js";
+import { UNASSIGNED, UNASSIGNED_SVG } from "./todo-item-html.js";
 
 const MAX_ROWS = 40;
 
@@ -35,7 +37,7 @@ function fileResults(state, query) {
 }
 
 const rowHtml = (r, i, picked) => `<button type="button" class="todo-search-row${i === picked ? " picked" : ""}" data-i="${i}">
-    ${r.kind === "desk" ? typeIcons.desk : leafIcon(r)}
+    ${r.kind !== "desk" ? leafIcon(r) : r.deskId ? typeIcons.desk : UNASSIGNED_SVG}
     <span class="todo-search-name">${escHtml(r.name)}</span>
     ${r.kind === "file" ? `<span class="todo-search-desk">${escHtml(r.deskName)}</span>` : ""}
   </button>`;
@@ -89,18 +91,20 @@ export function mountFileSearch(state, input, list, onPick) {
   draw();
 }
 
-/** Desks first, then files; every word of the query must appear in the
- *  name (files also match on their desk's name). An empty query lists
- *  the desks, then the files on `deskId`. */
+/** Unassigned and the desks first, then files; every word of the query
+ *  must appear in the name (files also match on their desk's name). An
+ *  empty query lists Unassigned and the desks, then the files on
+ *  `deskId` — on the desk in front, for an unassigned to-do. */
 function results(state, query, deskId) {
   const { words, hit } = matcher(query);
   const deskNames = new Map((state.settings?.desks || []).map((d) => [d.id, d.name || "Untitled desk"]));
-  const desks = (state.fileTree || []).filter((n) => n.type === "desk")
-    .map((n) => ({ kind: "desk", deskId: n.id, name: deskNames.get(n.id) || n.name || "Untitled desk" }))
+  const desks = [{ kind: "desk", deskId: null, name: UNASSIGNED }, ...(state.fileTree || []).filter((n) => n.type === "desk")
+    .map((n) => ({ kind: "desk", deskId: n.id, name: deskNames.get(n.id) || n.name || "Untitled desk" }))]
     .filter((d) => !words.length || hit(d.name));
+  const filesOf = deskId || state.settings?.activeDeskId;
   const leaves = allDeskLeaves(state)
     .filter(linkable)
-    .filter((f) => (words.length ? hit(`${f.name} ${f.deskName}`) : f.deskId === deskId))
+    .filter((f) => (words.length ? hit(`${f.name} ${f.deskName}`) : f.deskId === filesOf))
     .map((f) => ({ kind: "file", ...f }));
   return [...desks, ...leaves].slice(0, MAX_ROWS);
 }
@@ -110,7 +114,8 @@ function results(state, query, deskId) {
  * @param {HTMLElement} host   Positioned container (the panel).
  * @param {HTMLElement} row    The to-do's row, to sit under.
  * @param {object} todo
- * @param {(pick: object) => void} onPick  `{ kind: "desk", deskId }` or a file leaf.
+ * @param {(pick: object) => void} onPick  `{ kind: "desk", deskId }` (deskId
+ *   null: Unassigned) or a file leaf.
  * @param {() => void} [onClose]  Called once it is gone, picked or not.
  * @returns {{ close(): void }}
  */

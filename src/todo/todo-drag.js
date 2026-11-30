@@ -1,5 +1,6 @@
 /**
- * Dragging a to-do by its grip (the hover tools, between "+" and ×).
+ * Dragging a to-do by its grip (the hover tools, between the magnifying
+ * glass and ×).
  *
  * A to-do moves only among its own kind: an inactive one within its
  * desk's list, a primed one within the primed to-dos at the top. The

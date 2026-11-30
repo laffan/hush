@@ -1,13 +1,16 @@
 /**
  * To-do list — the model.
  *
- * Every to-do belongs to a desk, and may be linked to one file on it:
+ * A to-do belongs to a desk, or to none (`deskId` null: Unassigned), and
+ * may be linked to one file on its desk:
  *
  *   { id, deskId, title, notes, status, done, doneAt, timerStartedAt,
- *     fileId, fileType, createdAt, checklist }
+ *     fileId, fileType, createdAt, checklist, color }
  *
  * `status` is inactive / primed / active / complete (todo-status.js);
  * `done` mirrors "complete" for anything that reads the older field.
+ * `color` is a key of the files panel's row colors
+ * (sidebar/files-panel-row-menu.js#ROW_COLORS), or absent.
  * `notes` is markdown. `checklist` is the to-do's sub-to-dos, in order:
  *
  *   [{ id, title, status, done, doneAt, timerStartedAt }]
@@ -20,7 +23,8 @@
  * store, in the user's order. Like desk stickies, each desk's own
  * to-dos are also written into its `.hushdesk` meta (sync/desk-meta.js),
  * so they travel with the desk folder to another device; a pull there
- * replaces that desk's to-dos wholesale and emits `todos-changed`.
+ * replaces that desk's to-dos wholesale and emits `todos-changed`. An
+ * unassigned to-do is in no desk's meta: it stays on this device.
  *
  * Every write goes through `commit`, which persists, pushes the desks'
  * meta and emits `todos-changed`. Typing in a title or a note goes
@@ -62,9 +66,15 @@ export function readTodos(state) {
   return raw.filter((t) => t && typeof t.id === "string");
 }
 
-/** One desk's to-dos, in list order. */
+/** One desk's to-dos, in list order (`null`: the unassigned ones). */
 export function deskTodos(state, deskId) {
-  return readTodos(state).filter((t) => t.deskId === deskId);
+  return readTodos(state).filter((t) => (t.deskId || null) === (deskId || null));
+}
+
+/** Whether `deskId` is a desk on the tree — not none, and not one that
+ *  has been archived or deleted. */
+export function isLiveDesk(state, deskId) {
+  return !!deskId && (state.fileTree || []).some((n) => n.type === "desk" && n.id === deskId);
 }
 
 /** The newest open (not completed) to-do linked to `fileId`, or null. */
@@ -116,22 +126,25 @@ export function patchInPlace(state, id, patch) {
   if (t) Object.assign(t, patch);
 }
 
-/** Add a to-do on `deskId`, after `afterId` when given (else at the end
- *  of that desk's open items). Returns the new to-do. */
+/** Add a to-do on `deskId` (null: unassigned), after `afterId` when
+ *  given (else at the end of that desk's open items). Returns the new
+ *  to-do. */
 export function addTodo(state, deskId, {
   afterId = null, title = "", notes = "", fileId = null, fileType = null, checklist = [],
 } = {}) {
+  deskId = deskId || null;
   const todo = {
     id: uid(), deskId, title, notes, status: "inactive", done: false, doneAt: null,
     fileId, fileType: fileId ? fileType || "document" : null, createdAt: Date.now(), checklist,
   };
   const list = [...readTodos(state)];
+  const onDesk = (t) => (t.deskId || null) === deskId;
   let at = afterId ? list.findIndex((t) => t.id === afterId) + 1 : 0;
   if (!afterId) {
     // After the last open item on the desk — completed ones sit below.
-    list.forEach((t, i) => { if (t.deskId === deskId && statusOf(t) !== "complete") at = i + 1; });
+    list.forEach((t, i) => { if (onDesk(t) && statusOf(t) !== "complete") at = i + 1; });
     if (at === 0) {
-      const firstOfDesk = list.findIndex((t) => t.deskId === deskId);
+      const firstOfDesk = list.findIndex(onDesk);
       at = firstOfDesk >= 0 ? firstOfDesk : list.length;
     }
   }
@@ -295,11 +308,13 @@ export async function clickTodo(state, id, back = false, subId = null) {
   return action;
 }
 
-/** Point a to-do at a desk. A linked file on another desk is dropped:
- *  a to-do and its file are always on the same desk. */
+/** Point a to-do at a desk, or at none (`deskId` null: Unassigned). A
+ *  linked file on another desk is dropped: a to-do and its file are
+ *  always on the same desk, so an unassigned to-do has no file. */
 export function setTodoDesk(state, id, deskId) {
+  deskId = deskId || null;
   const t = readTodos(state).find((x) => x.id === id);
-  if (!t || t.deskId === deskId) return Promise.resolve();
+  if (!t || (t.deskId || null) === deskId) return Promise.resolve();
   const keepFile = t.fileId && deskIdOfFile(state, t.fileId) === deskId;
   return updateTodo(state, id, { deskId, ...(keepFile ? {} : { fileId: null, fileType: null }) });
 }
@@ -314,19 +329,28 @@ export function unlinkTodoFile(state, id) {
   return updateTodo(state, id, { fileId: null, fileType: null });
 }
 
-/** The "+": make a document for the to-do in its desk's Inbox — named
- *  after the to-do, whose title is its first line — and link it. The
- *  document isn't opened; the link opens it. */
+/** Colour-code a to-do: a ROW_COLORS key, or null to clear it. */
+export function setTodoColor(state, id, color) {
+  return updateTodo(state, id, { color: color || null });
+}
+
+/** "Create Document": make a document for the to-do in its desk's Inbox
+ *  — named after the to-do, whose title is its first line — and link it.
+ *  An unassigned to-do (or one whose desk is gone) takes the desk in
+ *  front, where the document is made. The document isn't opened; the
+ *  link opens it. */
 export async function createTodoFile(state, id) {
   const t = readTodos(state).find((x) => x.id === id);
   if (!t) return null;
+  const deskId = isLiveDesk(state, t.deskId) ? t.deskId : state.settings?.activeDeskId;
+  if (!deskId) return null;
   const title = (t.title || "").trim() || "Untitled";
-  const created = await state.newFile(`__inbox__:${t.deskId}`, {
+  const created = await state.newFile(`__inbox__:${deskId}`, {
     openImmediately: false,
     initialName: title,
     initialContent: `${title}\n`,
   });
   if (!created?.fileId) return null;
-  void updateTodo(state, id, { fileId: created.fileId, fileType: "document" });
+  void updateTodo(state, id, { fileId: created.fileId, fileType: "document", deskId });
   return created;
 }
