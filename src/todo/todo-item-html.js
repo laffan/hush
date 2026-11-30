@@ -4,16 +4,19 @@
  * todo-list.js to put in place. Pure apart from reading the state;
  * todo-list.js does the wiring.
  *
- * A row is a to-do: its toggle, its title, its note (a rendered preview
- * when closed, the editor's slot when open — todo-notes.js), its
- * sub-to-dos, and a line of meta (its desk, its file, a sub-to-do count,
- * Start timer). Every sub-to-do is in the markup; CSS shows them all on
- * an open row and only the primed and active ones on a closed row —
- * those are why it sits in the top block — so opening and closing a row
- * never needs a render.
+ * A row is a to-do: a head line (its title, and its hover tools at the
+ * right), and under it, the full width of the row, its note (a rendered
+ * preview when closed, the editor's slot when open — todo-notes.js), its
+ * sub-to-dos, a line of meta (its desk, its file, a sub-to-do count,
+ * Start timer) and a foot (Create Document, the colour palette). All of
+ * it is in the markup; CSS shows what each state wants — an open row
+ * everything, a closed one its note in full and the meta, plus its
+ * sub-to-dos while it is active — so opening and closing a row never
+ * needs a render.
  */
-import { escHtml, leafIcon, DRAG_HANDLE_SVG } from "../sidebar/files-panel-shared.js";
-import { readTodos, linkedNode, subsOf } from "./todo-store.js";
+import { escHtml, leafIcon, typeIcons, DRAG_HANDLE_SVG } from "../sidebar/files-panel-shared.js";
+import { colorPaletteHtml, rowColorRgba } from "../sidebar/files-panel-row-menu.js";
+import { readTodos, linkedNode, subsOf, isLiveDesk } from "./todo-store.js";
 import { statusOf, rankOf, clickAction, statusIcon, statusLabel, parseDuration, todoTimerRunning } from "./todo-status.js";
 import { notesPreviewHtml } from "./todo-notes.js";
 import { DRAFT_ID } from "./todo-file-context.js";
@@ -23,9 +26,16 @@ export const PLUS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5
 export const CROSS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`;
 const CHECKS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5l1.3 1.3 2.2-2.4M2.5 10.5l1.3 1.3 2.2-2.4M8.5 4.5h5M8.5 10.5h5"/></svg>`;
 
+/** "No desk": the to-dos that belong to none, wherever a desk is named
+ *  or picked — the list's first group, the composer's desk menu, the
+ *  magnifying glass. Its glyph is an empty, dotted ring. */
+export const UNASSIGNED = "Unassigned";
+export const UNASSIGNED_SVG = `<svg viewBox="0 0 24 24" class="tree-type-icon" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.6 2.6"/></svg>`;
+
 const DRAFT_TIP = "Add a note or a sub-to-do to keep this to-do";
 
 export function deskName(state, deskId) {
+  if (!deskId) return UNASSIGNED;
   return (state.settings?.desks || []).find((d) => d.id === deskId)?.name
     || (state.fileTree || []).find((n) => n.type === "desk" && n.id === deskId)?.name
     || "Untitled desk";
@@ -39,23 +49,25 @@ export function nowItems(state, skipId = null) {
   return [...todos.filter((t) => rankOf(t) === "active"), ...todos.filter((t) => rankOf(t) === "primed")];
 }
 
-/** The groups to show, in order: the desk in front (always, so there is
- *  somewhere to add), then every other desk with a to-do, in the user's
- *  desk order, then to-dos whose desk is gone. Only to-dos not yet
- *  started: primed and active ones are in the top block, completed ones
- *  in the Completed section at the foot. */
+/** The groups to show, in order: Unassigned — the to-dos with no desk,
+ *  and any whose desk is gone — then each desk with a to-do on it, the
+ *  desk in front first and the rest in the user's desk order. A group
+ *  with nothing in it isn't shown. Only to-dos not yet started: primed
+ *  and active ones are in the top block, completed ones in the Completed
+ *  section at the foot. */
 export function groups(state, skipId = null) {
   const todos = readTodos(state).filter((t) => t.id !== skipId && rankOf(t) === "inactive");
   const active = state.settings?.activeDeskId;
-  const desks = (state.settings?.desks || []).map((d) => d.id)
-    .filter((id) => (state.fileTree || []).some((n) => n.type === "desk" && n.id === id));
-  const order = [active, ...desks.filter((id) => id !== active)].filter(Boolean);
+  const desks = (state.settings?.desks || []).map((d) => d.id);
+  const order = [...new Set([active, ...desks])].filter((id) => isLiveDesk(state, id));
   const known = new Set(order);
-  const out = order
-    .map((deskId) => ({ deskId, name: deskName(state, deskId), items: todos.filter((t) => t.deskId === deskId) }))
-    .filter((g) => g.deskId === active || g.items.length);
-  const orphans = todos.filter((t) => !known.has(t.deskId));
-  if (orphans.length) out.push({ deskId: "", name: "No desk", items: orphans });
+  const out = [];
+  const unassigned = todos.filter((t) => !known.has(t.deskId));
+  if (unassigned.length) out.push({ deskId: "", name: UNASSIGNED, items: unassigned });
+  for (const deskId of order) {
+    const items = todos.filter((t) => t.deskId === deskId);
+    if (items.length) out.push({ deskId, name: deskName(state, deskId), items });
+  }
   return out;
 }
 
@@ -119,7 +131,8 @@ export function subHtml(state, s) {
  * @param {object} [o]
  * @param {boolean} [o.open]      Open: the note's editor and every sub-to-do.
  * @param {boolean} [o.showDesk]  Away from its desk's heading (the top
- *   block, Completed): say which desk it belongs to.
+ *   block, Completed): say which desk it belongs to (nothing for an
+ *   unassigned one).
  * @param {boolean} [o.pinned]    The file section's: always open, its
  *   file named in the section's head rather than under the title.
  * @param {boolean} [o.draft]     The file section's draft (`DRAFT_ID`).
@@ -132,15 +145,19 @@ export function itemHtml(state, t, { open = false, showDesk = false, pinned = fa
   const subs = subsOf(t);
   const cls = ["todo-item", `is-${status}`];
   if (rank !== status) cls.push("is-lifted");
+  // Active — itself, or through a sub-to-do: its sub-to-dos show even
+  // while it is closed.
+  if (rank === "active") cls.push("is-under-way");
   if (status === "complete") cls.push("done");
   if (open || pinned || draft) cls.push("open");
   if (notes) cls.push("has-notes");
   if (pinned || draft) cls.push("is-pinned");
   if (draft) cls.push("is-draft");
+  const tint = draft ? null : rowColorRgba(t.color);
   const file = node
     ? `<span class="todo-file"><button type="button" class="todo-file-open" data-act="open-file" data-tooltip="Open">${leafIcon({ ...node, type: node.type })}<span class="todo-file-name">${escHtml(node.name)}</span></button><button type="button" class="todo-file-unlink" data-act="unlink" data-tooltip="Unlink" aria-label="Unlink file">${CROSS}</button></span>`
     : "";
-  const desk = showDesk ? `<span class="todo-desk-tag">${escHtml(deskName(state, t.deskId))}</span>` : "";
+  const desk = showDesk && isLiveDesk(state, t.deskId) ? `<span class="todo-desk-tag">${escHtml(deskName(state, t.deskId))}</span>` : "";
   const finished = subs.filter((s) => statusOf(s) === "complete").length;
   const count = subs.length
     ? `<span class="todo-sub-count" data-tooltip="Sub-to-dos done">${CHECKS}${finished}/${subs.length}</span>` : "";
@@ -150,32 +167,39 @@ export function itemHtml(state, t, { open = false, showDesk = false, pinned = fa
     ? `<span class="todo-grip" data-act="drag" data-tooltip="Drag to reorder" aria-hidden="true">${DRAG_HANDLE_SVG}</span>` : "";
   const tools = draft ? "" : `<span class="todo-tools">
       <button type="button" data-act="search" data-tooltip="Find a desk or file" aria-label="Find a desk or file">${SEARCH}</button>
-      ${node || pinned ? "" : `<button type="button" data-act="new-file" data-tooltip="New document in the desk's Inbox" aria-label="New document in the desk's Inbox">${PLUS}</button>`}
       ${grip}
       <button type="button" data-act="delete" data-tooltip="Delete" aria-label="Delete">${CROSS}</button>
     </span>`;
-  return `<li class="${cls.join(" ")}" data-id="${escHtml(draft ? DRAFT_ID : t.id)}">
+  // The foot, shown on the open row: Create Document while there is no
+  // file, and the colour palette (the files panel's, from its row menu).
+  const createDoc = node || pinned || draft ? ""
+    : `<button type="button" class="todo-create-doc" data-act="new-file" data-tooltip="A new document in the desk's Inbox, linked to this to-do">${typeIcons.document}<span>Create Document</span></button>`;
+  const foot = draft ? "" : `<div class="todo-foot">${createDoc}${colorPaletteHtml(t.color || null)}</div>`;
+  return `<li class="${cls.join(" ")}" data-id="${escHtml(draft ? DRAFT_ID : t.id)}"${tint ? ` style="--todo-tint: ${tint}"` : ""}>
     ${toggleHtml(status, draft)}
     <div class="todo-main">
-      <textarea class="todo-title" rows="1" placeholder="New To-Do" spellcheck="false" aria-label="To-do">${escHtml(t.title || "")}</textarea>
+      <div class="todo-head">
+        <textarea class="todo-title" rows="1" placeholder="New To-Do" spellcheck="false" aria-label="To-do">${escHtml(t.title || "")}</textarea>
+        ${tools}
+      </div>
       <div class="todo-notes-preview">${notesPreviewHtml(notes)}</div>
       <div class="todo-notes-field"></div>
       <ul class="todo-checklist">${subs.map((s) => subHtml(state, s)).join("")}</ul>
       <button type="button" class="todo-sub-add" data-act="sub-add">${PLUS}<span>Sub-to-do</span></button>
       ${meta}
+      ${foot}
     </div>
-    ${tools}
   </li>`;
 }
 
 export function groupHtml(state, g, openId) {
   const items = g.items.map((t) => itemHtml(state, t, { open: t.id === openId })).join("");
-  return `<section class="todo-group" data-desk-id="${escHtml(g.deskId)}">
+  return `<section class="todo-group${g.deskId ? "" : " is-unassigned"}" data-desk-id="${escHtml(g.deskId)}">
     <div class="todo-group-head">
       <span class="todo-group-name">${escHtml(g.name)}</span>
-      ${g.deskId ? `<button type="button" class="todo-group-add" data-act="add-here" data-tooltip="New To-Do" aria-label="New To-Do on ${escHtml(g.name)}">${PLUS}</button>` : ""}
+      <button type="button" class="todo-group-add" data-act="add-here" data-tooltip="New To-Do" aria-label="New To-Do in ${escHtml(g.name)}">${PLUS}</button>
     </div>
-    <ul class="todo-items">${items || `<li class="todo-empty" data-act="add-here">No to-dos</li>`}</ul>
+    <ul class="todo-items">${items}</ul>
   </section>`;
 }
 
