@@ -6,8 +6,10 @@
  *                             .hushproject / .md files (iPadOS open-with)
  *   hushwriter://             companion-app requests, e.g. zotero-helper's
  *                             "Send to Hush" (links/zotero-helper-import.js),
- *                             and home screen widget taps
- *                             (hushwriter://widget, widgets/widget-links.js)
+ *                             its way back to Hush (hushwriter://return,
+ *                             links/zotero-helper-return.js), and home
+ *                             screen widget taps (hushwriter://widget,
+ *                             widgets/widget-links.js)
  *
  * Google OAuth does NOT come through here — it uses a loopback HTTP
  * listener (commands/google_docs.rs) surfaced as the `oauth-callback`
@@ -75,6 +77,13 @@ async function handleUrl(state, url, coldConnect = false) {
     }
   } else if (url.startsWith("hushwriter://")) {
     try {
+      // Zotero Helper's way back: every window may hear it; only a
+      // hidden main window has anything to do (show itself, on the Mac).
+      const back = await import("./zotero-helper-return.js");
+      if (back.isReturnUrl(url)) {
+        await back.handleReturnUrl();
+        return;
+      }
       // A home screen widget tap acts in the window that received it,
       // not in main: it opens or creates something the user expects to
       // see, and on iPad main can be a window that isn't on screen. A

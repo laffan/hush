@@ -15,14 +15,20 @@
  * Zotero Helper reads Zotero's own link shapes under its own scheme —
  * zoterohelper://open-pdf/library/items/KEY?page=N&annotation=KEY and
  * zoterohelper://select/library/items/KEY — so the translation is a
- * swap of the scheme, plus `from=Hush` for its log. It finds the item in
- * its copy of the library (syncing first if the item is new to it),
- * downloads the PDF if it isn't on the device, and opens it at the page,
- * or at the annotation when the link names one. The other end of this
- * contract is Zotero Helper's src/lib/linkTarget.ts.
+ * swap of the scheme, plus `from=Hush` for its log and
+ * `back=hushwriter://return`, which turns its back arrow into a way back
+ * to Hush (links/zotero-helper-return.js). It finds the item in its copy
+ * of the library (syncing first if the item is new to it), downloads the
+ * PDF if it isn't on the device, and opens it at the page, or at the
+ * annotation when the link names one — in the window already showing
+ * that PDF, or a new window when the one that takes the link shows
+ * another. The other end of this contract is Zotero Helper's
+ * src/lib/linkTarget.ts.
  */
 
 export const ZOTERO_HELPER_SCHEME = "zoterohelper";
+/** Hush's own link, which brings it forward: Zotero Helper's way back. */
+const BACK = "hushwriter://return";
 
 /** Does Hush open its Zotero links in Zotero Helper? */
 export function usesZoteroHelper() {
@@ -40,7 +46,7 @@ export function zoteroAppName() {
 export function externalZoteroUrl(url) {
   if (typeof url !== "string" || !url.startsWith("zotero://") || !usesZoteroHelper()) return url;
   const swapped = `${ZOTERO_HELPER_SCHEME}://${url.slice("zotero://".length)}`;
-  return `${swapped}${swapped.includes("?") ? "&" : "?"}from=Hush`;
+  return `${swapped}${swapped.includes("?") ? "&" : "?"}from=Hush&back=${encodeURIComponent(BACK)}`;
 }
 
 /** Open a `zotero://` link in the app Settings → Zotero names. */
