@@ -48,8 +48,9 @@ import { wireTodoDrag } from "./todo-drag.js";
 import {
   readTodos, subsOf, linkedNode, fileTodo, patchInPlace, patchSubInPlace, commitSoon, flushTodos, addTodo,
   removeTodo, addSubs, removeSub, pruneEmptySubs, makeSub, clickTodo, startTimerFor, setTodoDesk, linkTodoFile,
-  unlinkTodoFile, createTodoFile, setTodoColor,
+  unlinkTodoFile, createTodoFile, setTodoColor, isLiveDesk,
 } from "./todo-store.js";
+import { wireDeskMenu } from "./todo-desk-menu.js";
 import { rowColorRgba } from "../sidebar/files-panel-row-menu.js";
 import { openTodoSearch } from "./todo-search.js";
 import { statusOf, clickAction } from "./todo-status.js";
@@ -113,6 +114,7 @@ export function mountTodoList(state, el, {
   let openId = null;     // the list item that is open
   let pending = false;   // a render held off while a field had focus
   let search = null;
+  let deskMenu = null;   // an open row's desk menu, while it is down
   let destroyed = false;
   let moveTimer = 0;
   let showCompleted = false; // the Completed section, shut on every open
@@ -125,7 +127,7 @@ export function mountTodoList(state, el, {
     const a = document.activeElement;
     return isField(a) && (fileSlot.contains(a) || body.contains(a)) ? a : null;
   };
-  const editing = () => dragging || !!search || !!focusedField();
+  const editing = () => dragging || !!search || !!deskMenu || !!focusedField();
 
   const itemOf = (node) => node?.closest?.(".todo-item");
   const todoOf = (item) => readTodos(state).find((t) => t.id === item?.dataset.id);
@@ -386,6 +388,8 @@ export function mountTodoList(state, el, {
     } else if (act === "unlink") {
       void unlinkTodoFile(state, todo.id);
       render();
+    } else if (act === "desk") {
+      openDeskMenu(item, btn);
     } else if (act === "search") {
       search?.close();
       search = openTodoSearch(state, el, item, todo, (pick) => {
@@ -399,6 +403,45 @@ export function mountTodoList(state, el, {
       });
     }
   });
+
+  // ── An open row's desk button: move the to-do to another desk ──
+  // (Picking a desk the file isn't on lets go of the file — setTodoDesk.)
+  const deskMenus = new WeakMap(); // menu element → its wiring
+  function openDeskMenu(item, btn) {
+    const menu = btn.parentElement?.querySelector(".todo-desk-menu");
+    if (!menu) return;
+    let handle = deskMenus.get(menu);
+    if (!handle) {
+      const done = () => {
+        deskMenu = null;
+        if (pending && !editing()) render();
+      };
+      handle = wireDeskMenu(state, {
+        button: btn,
+        menu,
+        current: () => {
+          const t = todoOf(item);
+          return t && isLiveDesk(state, t.deskId) ? t.deskId : null;
+        },
+        onPick: (deskId) => {
+          deskMenu = null;
+          const id = item.dataset.id;
+          void setTodoDesk(state, id, deskId);
+          render({ id, field: "title" });
+        },
+        onDismiss: (how) => {
+          // Escape hands the keyboard back to the row's title, so the row
+          // stays open and the next Escape is the list's.
+          if (how === "escape") item.querySelector(":scope > .todo-main > .todo-head > .todo-title")?.focus();
+          done();
+        },
+      });
+      deskMenus.set(menu, handle);
+    }
+    if (handle.isOpen()) { handle.toggle(); return; }
+    deskMenu = handle;
+    handle.open();
+  }
 
   // ── Reordering ──
   wireTodoDrag(state, body, (on) => {
@@ -502,7 +545,7 @@ export function mountTodoList(state, el, {
     // After the focus has landed: on a field of a row in the list, that
     // row's focusin has opened it; anywhere else, the open row closes.
     setTimeout(() => {
-      if (destroyed || search) return;
+      if (destroyed || search || deskMenu) return;
       const a = document.activeElement;
       const inList = isField(a) && body.contains(itemOf(a));
       if (!inList) setOpen(null);
@@ -619,6 +662,7 @@ export function mountTodoList(state, el, {
     if (destroyed) return;
     destroyed = true;
     search?.close();
+    deskMenu?.close();
     clearTimeout(moveTimer);
     window.removeEventListener("keydown", onModifier, true);
     window.removeEventListener("keyup", onModifier, true);

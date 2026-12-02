@@ -162,6 +162,9 @@
   border-radius: 8px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
 }
+/* Flipped by todo-desk-menu.js where the list would cut it off. */
+.todo-desk-menu.above { top: auto; bottom: calc(100% + 2px); }
+.todo-desk-menu.end { left: auto; right: 0; }
 .todo-desk-menu .todo-search-row svg { width: 13px; height: 13px; opacity: 0.6; }
 /* Unassigned heads the menu, set off from the desks under it. */
 .todo-desk-menu-sep {
@@ -525,7 +528,8 @@
 
 /* ---- The foot of an open to-do ----
    "Create Document" while it has no file (a document in its desk's
-   Inbox, linked to it), and under it the files panel's colour palette
+   Inbox, linked to it) and the desk button beside it, and under them the
+   files panel's colour palette
    (files-panel.css draws the swatches), its swatches butted into one
    bar as in the row menu. A closed to-do shows neither. */
 .todo-foot { display: none; }
@@ -536,7 +540,16 @@
   gap: 8px;
   margin-top: 6px;
 }
-.todo-create-doc {
+/* Create Document and the desk button, side by side. */
+.todo-foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.todo-create-doc,
+.todo-desk-pick {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -553,7 +566,29 @@
   cursor: pointer;
 }
 .todo-create-doc:hover:not(:disabled),
-.todo-create-doc:focus-visible { opacity: 0.95; background: rgba(128, 128, 128, 0.1); }
+.todo-create-doc:focus-visible,
+.todo-desk-pick:hover,
+.todo-desk-pick:focus-visible,
+.todo-desk-pick[aria-expanded="true"] { opacity: 0.95; background: rgba(128, 128, 128, 0.1); }
+/* The desk button: the to-do's desk by name (Unassigned fainter), a
+   chevron for its menu (todo-desk-menu.js), which hangs from the line. */
+.todo-desk-line {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.todo-desk-pick { min-width: 0; max-width: 100%; }
+.todo-desk-pick-name {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-desk-pick.is-unassigned .todo-desk-pick-name { opacity: 0.7; }
+.todo-list .todo-desk-pick > svg { flex: 0 0 auto; width: 11px; height: 11px; }
+.todo-list .todo-desk-pick .todo-desk-chevron { width: 11px; height: 11px; margin: 0 -3px 0 -2px; opacity: 0.6; }
 .todo-create-doc:disabled { cursor: default; opacity: 0.35; }
 .todo-item.done .todo-create-doc { display: none; }
 .todo-list .todo-create-doc svg { width: 11px; height: 11px; }
@@ -564,8 +599,16 @@
 
 /* ---- The file section (the panel over a file) ----
    The file's name, and its to-do — always open — or a draft of one,
-   whose suggested title is faint until a note or a sub-to-do keeps it. */
-.todo-file-ctx { margin-top: 8px; }
+   whose suggested title is faint until a note or a sub-to-do keeps it.
+   A rule sets it off from the composer and the list below, and its to-do
+   lies flat on the panel rather than lifted onto a card as an open row
+   in the list is. */
+.todo-file-ctx {
+  margin-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.todo-file-slot:has(.todo-file-ctx) + .todo-composer-slot .todo-composer { margin-top: 12px; }
 .todo-file-ctx-head {
   display: flex;
   align-items: center;
@@ -579,7 +622,7 @@
 .todo-file-ctx-head .tree-type-icon,
 .todo-file-ctx-head .custom-icon { flex: 0 0 auto; width: 11px; height: 11px; }
 .todo-file-ctx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.todo-file-ctx .todo-item.open { margin-top: 2px; }
+.todo-file-ctx .todo-item.open { margin: 2px 0 0; box-shadow: none; }
 .todo-item.is-draft > .todo-main > .todo-head > .todo-title { opacity: 0.55; }
 .todo-item.is-draft > .todo-status,
 .todo-item.is-draft > .todo-status:hover { opacity: 0.25; cursor: default; }

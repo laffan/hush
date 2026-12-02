@@ -297,6 +297,11 @@ function getMenuEntries(nodeId, nodeType, inTrash, item, inProject) {
   if (opensAsSurface && multiWindowAvailable()) {
     entries.push({ action: "open-in-new-window", label: "Open in New Window" });
   }
+  // The palette's Export, for this row's file: it opens the file first if
+  // it isn't the one in front (files-panel-actions.js#handleExportNode).
+  if (isDoc || nodeType === "notebook" || nodeType === "stack" || isProject) {
+    entries.push({ action: "export", label: "Export" });
+  }
   if (!(isSpecial || isImage || isPdf)) {
     entries.push({ action: "duplicate", label: "Duplicate" });
   }

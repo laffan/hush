@@ -275,6 +275,48 @@ export async function handleOpenInNewWindow(nodeId, state) {
     state.getActiveDesk?.()?.id || null);
 }
 
+/** Is `node` the surface in front right now, mounted and ready for the
+ *  export the palette's Export runs (`export-current-file`, sidebar.js)?
+ *  A canvas and a stack mount after their open resolves (their bundles
+ *  load on the open event), so those two ask their bridges. */
+async function exportSurfaceReady(state, node) {
+  if (node.type === "project") return state.currentProjectId === node.id;
+  if (node.type === "document") return state.currentFileId === node.fileId && !state.currentProjectId;
+  if (node.type === "notebook") {
+    const m = await import("../notebook/notebook-bridge.js");
+    return m.getCurrentNotebookFileId() === node.fileId && !!m.getCanvasInstance();
+  }
+  const m = await import("../stack/stack-bridge.js");
+  return m.getStackFileId() === node.fileId && !!m.getStackInstance();
+}
+
+/** Export from a row's menu: bring the row's file to the front (unless it
+ *  already is) and run the same export as the palette's Export — the doc
+ *  and project modal, the notebook modal, or the stack's. An open that
+ *  doesn't land (ratchet mode refuses it, a file not yet downloaded)
+ *  exports nothing rather than whatever was in front. */
+export async function handleExportNode(nodeId, state) {
+  const node = findNode(state.fileTree, nodeId);
+  if (!node || !EXPORTABLE_TYPES.has(node.type)) return;
+  if (node.type !== "project" && !node.fileId) return;
+  if (!(await exportSurfaceReady(state, node))) {
+    if (node.type === "project") await state.openProject(node.id);
+    else if (node.type === "notebook") await state.openNotebook(node.fileId);
+    else if (node.type === "stack") await state.openStack(node.fileId);
+    else await state.openFile(node.fileId);
+    let ready = false;
+    for (let i = 0; i < 60 && !ready; i++) {
+      ready = await exportSurfaceReady(state, node);
+      if (!ready) await new Promise((r) => setTimeout(r, 50));
+    }
+    if (!ready) return;
+  }
+  state.emit("export-current-file");
+}
+
+/** The row types the palette's Export knows what to do with. */
+export const EXPORTABLE_TYPES = new Set(["document", "project", "notebook", "stack"]);
+
 function collectAllNames(nodes) {
   const names = [];
   for (const n of nodes) {

@@ -8,6 +8,7 @@ import { history, historyKeymap } from "@codemirror/commands";
 import { hushDefaultKeymap } from "./default-keymap.js";
 import { createPlainCopy } from "./plain-copy.js";
 import { wrapOnSelection } from "./wrap-on-selection.js";
+import { formatCloseOnSpace } from "./formatting.js";
 import { getActiveTheme } from "../themes/index.js";
 import { createPrivacyExtensions } from "./plugins/private-mode.js";
 import { createDryHighlightPlugin } from "./plugins/dry-highlight.js";
@@ -31,7 +32,7 @@ import {
   setupTypewriterBoundary, removeTypewriterBoundary, applyTypewriterPadding,
   scrollCursorToTypewriterLine, getTypewriterBoundary, repositionTypewriterBoundary,
   ensureTypewriterRunway, stripTypewriterRunway, stripTypewriterRunwayText,
-  typewriterRunwayAnnotation,
+  typewriterRunwayAnnotation, typewriterDocEnd,
 } from "./plugins/typewriter.js";
 import { applyModes, applyFullscreen, updateColumnResizers, updateRatchetTimer, applyEditorScrollerPadding } from "./modes.js";
 import { updateWordCountDisplay, scheduleWordCountRecompute } from "./plugins/word-count.js";
@@ -267,7 +268,7 @@ export function createEditor(container, state) {
       drawSelection(), caretRestPlugin, // an unfocused caret greys (caret-rest.js) — in the shared list too
       // ⌥-click adds a cursor (multi-cursor.js) — in the shared list too.
       multiCursorExtension(),
-      wrapOnSelection,
+      wrapOnSelection, formatCloseOnSpace, // a format with no selection closes at the first space — shared list too
       updateListener,
       blurListener,
       // Physical-key route for Cmd+` — see createStrikethroughFallback.
@@ -339,7 +340,7 @@ export function createEditor(container, state) {
       createCampfirePlugin(), // also in createBaseExtensions
       projectViewField,
       separatorFilter,
-      keymap.of([...hushDefaultKeymap, ...historyKeymap]),
+      typewriterDocEnd(state), keymap.of([...hushDefaultKeymap, ...historyKeymap]), // ⌘↓ stops short of the runway (typewriter.js)
       placeholder("Start writing..."),
       EditorView.lineWrapping,
       phoneTextInputAttributes(), // also in createBaseExtensions

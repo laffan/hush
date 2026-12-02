@@ -25,7 +25,7 @@ import { createImageDecoratorPlugin } from "./plugins/image-decorator.js";
 import { createStickyHeadersPlugin } from "./plugins/sticky-headers.js";
 import { buildCodeMirrorKeymap, parseShortcut, isPhysicalKey, modifiersMatch, PUNCTUATION_KEYS } from "../shortcuts.js";
 import { buildEditorCommands, buildFixedKeymap } from "./commands.js";
-import { toggleStrikethrough } from "./formatting.js";
+import { toggleStrikethrough, formatCloseOnSpace } from "./formatting.js";
 import { headingIndentPlugin } from "./heading-indent.js";
 import { findHighlightField } from "./find-decorations.js";
 import { instanceHighlightField } from "./select-instance-highlight.js";
@@ -187,7 +187,7 @@ export function createStrikethroughFallback(state) {
  *   and the surface is uncapped.
  * @param {string} [opts.placeholder] What an empty document shows in
  *   grey — "Start writing..." unless the surface names itself (the
- *   Project Overview's Doc: "Overview ..."). CodeMirror's own
+ *   Project Overview's Doc: "Overview / Abstract ..."). CodeMirror's own
  *   placeholder, so the caret sits at the start of the line, at the
  *   text's height.
  * @returns {{ extensions: Extension[], themeComp, highlightComp, shortcutComp }}
@@ -247,7 +247,9 @@ export function createBaseExtensions(state, onChange, opts) {
     caretRestPlugin,
     // ⌥-click adds a cursor (multi-cursor.js) — in editor.js's list too.
     multiCursorExtension(),
-    wrapOnSelection,
+    // A format toggled with nothing selected closes at the first space
+    // (formatting.js) — in editor.js's list too.
+    wrapOnSelection, formatCloseOnSpace,
     updateListener,
     strikethroughFallback,
     // Copies that only start like a URL leave as text (plain-copy.js).

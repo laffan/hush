@@ -94,6 +94,16 @@ export function resolveBackgroundLayersList(style) {
  *  - a WebGL layer still carrying the first-cut `caretEffect` knobs emits
  *    a caret layer directly above it;
  *  - every caret layer is normalized (see normalizeCaretLayer).
+ *
+ * A list already in the current shape comes back as the same array, its
+ * layers the same objects. `migrateStyle` runs this on every
+ * `resolveStyleForAppearance`, and the style being edited is one of
+ * those styles from its first save on: the Edit Styles rail and
+ * applyActiveStyle resolve it on each edit. Handing back a copy swapped
+ * the stack out from under the Background section, whose add / delete /
+ * show / reorder buttons and caret controls hold the array and the layer
+ * they were bound to, so every edit after the first went to the
+ * discarded copy.
  */
 function normalizeLayers(layers) {
   const out = [];
@@ -113,7 +123,7 @@ function normalizeLayers(layers) {
       out.push(l);
     }
   }
-  return out;
+  return out.length === layers.length && out.every((l, i) => l === layers[i]) ? layers : out;
 }
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -131,8 +141,13 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
  *    only: the stored value is almost always `screen`, which returns
  *    white when composited onto a light page, so light starts from
  *    `multiply` instead.
+ *
+ * A layer already in that shape comes back as the same object (see
+ * normalizeLayers for why).
  */
 export function normalizeCaretLayer(l) {
+  if (resolveCaretPreset(l.preset) === l.preset && typeof l.intensity !== "number"
+      && l.darkBlend && l.lightBlend && l.blend == null) return l;
   const out = { ...l };
   out.preset = resolveCaretPreset(l.preset);
   if (typeof l.intensity === "number") {

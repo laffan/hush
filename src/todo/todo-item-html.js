@@ -8,7 +8,8 @@
  * right), and under it, the full width of the row, its note (a rendered
  * preview when closed, the editor's slot when open — todo-notes.js), its
  * sub-to-dos, a line of meta (its desk, its file, a sub-to-do count,
- * Start timer) and a foot (Create Document, the colour palette). All of
+ * Start timer) and a foot (Create Document, the desk button, the colour
+ * palette). All of
  * it is in the markup; CSS shows what each state wants — an open row
  * everything, a closed one its note in full and the meta, plus its
  * sub-to-dos while it is active — so opening and closing a row never
@@ -31,6 +32,9 @@ const CHECKS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5l1.
  *  magnifying glass. Its glyph is an empty, dotted ring. */
 export const UNASSIGNED = "Unassigned";
 export const UNASSIGNED_SVG = `<svg viewBox="0 0 24 24" class="tree-type-icon" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.6 2.6"/></svg>`;
+
+/** The desk buttons' drop-down mark (todo-desk-menu.js). */
+export const CHEVRON = `<svg viewBox="0 0 16 16" class="todo-desk-chevron" aria-hidden="true"><path d="M5 6.5l3 3 3-3"/></svg>`;
 
 const DRAFT_TIP = "Add a note or a sub-to-do to keep this to-do";
 
@@ -171,10 +175,14 @@ export function itemHtml(state, t, { open = false, showDesk = false, pinned = fa
       <button type="button" data-act="delete" data-tooltip="Delete" aria-label="Delete">${CROSS}</button>
     </span>`;
   // The foot, shown on the open row: Create Document while there is no
-  // file, and the colour palette (the files panel's, from its row menu).
+  // file, beside it the desk the to-do is on (a button that drops the
+  // desk menu — todo-desk-menu.js — to move it), and the colour palette
+  // (the files panel's, from its row menu). The file section's to-do has
+  // no desk button: its desk is its file's.
   const createDoc = node || pinned || draft ? ""
     : `<button type="button" class="todo-create-doc" data-act="new-file" data-tooltip="A new document in the desk's Inbox, linked to this to-do">${typeIcons.document}<span>Create Document</span></button>`;
-  const foot = draft ? "" : `<div class="todo-foot">${createDoc}${colorPaletteHtml(t.color || null)}</div>`;
+  const actions = createDoc + (pinned || draft ? "" : deskPickHtml(state, t));
+  const foot = draft ? "" : `<div class="todo-foot">${actions ? `<div class="todo-foot-actions">${actions}</div>` : ""}${colorPaletteHtml(t.color || null)}</div>`;
   return `<li class="${cls.join(" ")}" data-id="${escHtml(draft ? DRAFT_ID : t.id)}"${tint ? ` style="--todo-tint: ${tint}"` : ""}>
     ${toggleHtml(status, draft)}
     <div class="todo-main">
@@ -190,6 +198,17 @@ export function itemHtml(state, t, { open = false, showDesk = false, pinned = fa
       ${foot}
     </div>
   </li>`;
+}
+
+/** The foot's desk button — the to-do's desk by name, or Unassigned —
+ *  and the menu it drops, which todo-list.js wires on the first click. */
+function deskPickHtml(state, t) {
+  const live = isLiveDesk(state, t.deskId);
+  const name = escHtml(deskName(state, live ? t.deskId : null));
+  return `<span class="todo-desk-line">
+      <button type="button" class="todo-desk-pick${live ? "" : " is-unassigned"}" data-act="desk" aria-haspopup="listbox" aria-expanded="false" data-tooltip="Move to another desk" aria-label="Desk: ${name}">${live ? typeIcons.desk : UNASSIGNED_SVG}<span class="todo-desk-pick-name">${name}</span>${CHEVRON}</button>
+      <div class="todo-desk-menu" role="listbox" hidden></div>
+    </span>`;
 }
 
 export function groupHtml(state, g, openId) {

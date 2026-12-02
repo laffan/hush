@@ -182,7 +182,7 @@ export function createDocColumn({ state, projectId, onFollow }) {
     editor = createPaneEditor(host, state, onEdit, {
       modeContext: mc.proxy,
       runway: true,
-      placeholder: "Overview ...",
+      placeholder: "Overview / Abstract ...",
       getFileId: () => fileId,
       extraExtensions: [links.sectionLinks({
         resolve: (target) => resolveSectionTarget(project(), target),

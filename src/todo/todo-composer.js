@@ -23,21 +23,13 @@ import { addTodo } from "./todo-store.js";
 import { mountFileSearch } from "./todo-search.js";
 import { mountNotes } from "./todo-notes.js";
 import { statusIcon } from "./todo-status.js";
-import { UNASSIGNED, UNASSIGNED_SVG } from "./todo-item-html.js";
+import { UNASSIGNED, UNASSIGNED_SVG, CHEVRON } from "./todo-item-html.js";
+import { deskChoices, wireDeskMenu } from "./todo-desk-menu.js";
 
 const SEARCH = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25 13.5 13.5"/></svg>`;
 const CROSS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`;
 
-/** The desks a to-do can go to, in the user's order. */
-export function deskChoices(state) {
-  const onTree = new Set((state.fileTree || []).filter((n) => n.type === "desk").map((n) => n.id));
-  return (state.settings?.desks || []).filter((d) => onTree.has(d.id))
-    .map((d) => ({ deskId: d.id, name: d.name || "Untitled desk" }));
-}
-
 const deskNameOf = (state, id) => (id ? deskChoices(state).find((d) => d.deskId === id)?.name || "Untitled desk" : UNASSIGNED);
-
-const CHEVRON = `<svg viewBox="0 0 16 16" class="todo-desk-chevron" aria-hidden="true"><path d="M5 6.5l3 3 3-3"/></svg>`;
 
 /**
  * Mount the composer into `host`.
@@ -181,56 +173,21 @@ export function mountComposer(state, host, { onCreated = null } = {}) {
     input.focus();
   });
 
-  // ── The desk menu ──
-  let menuRows = [];
-  function openMenu() {
-    menuRows = [{ deskId: null, name: UNASSIGNED }, ...deskChoices(state)];
-    const current = targetDesk();
-    deskMenu.innerHTML = menuRows.map((d, i) => `<button type="button" class="todo-search-row${d.deskId === current ? " picked" : ""}${d.deskId ? "" : " is-unassigned"}" data-i="${i}" role="option" aria-selected="${d.deskId === current}">
-        ${d.deskId ? typeIcons.desk : UNASSIGNED_SVG}<span class="todo-search-name">${escHtml(d.name)}</span>
-      </button>${i === 0 && menuRows.length > 1 ? `<div class="todo-desk-menu-sep" role="separator"></div>` : ""}`).join("");
-    deskMenu.hidden = false;
-    deskBtn.setAttribute("aria-expanded", "true");
-    (deskMenu.querySelector(".picked") || deskMenu.querySelector("button"))?.focus();
-    document.addEventListener("pointerdown", onOutside, true);
-  }
-  function closeMenu(refocus = false) {
-    if (deskMenu.hidden) return;
-    deskMenu.hidden = true;
-    deskBtn.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", onOutside, true);
-    if (refocus) deskBtn.focus();
-  }
-  function onOutside(e) {
-    if (!deskMenu.contains(e.target) && !deskBtn.contains(e.target)) closeMenu();
-  }
-  function pickDesk(i) {
-    const d = menuRows[i];
-    if (!d) return;
-    picked = true;
-    deskId = d.deskId;
-    if (file && file.deskId !== d.deskId) file = null;
-    closeMenu();
-    paint();
-    title.focus();
-  }
-  deskBtn.addEventListener("click", () => (deskMenu.hidden ? openMenu() : closeMenu()));
-  deskMenu.addEventListener("click", (e) => {
-    const b = e.target instanceof Element ? e.target.closest(".todo-search-row") : null;
-    if (b) pickDesk(Number(b.dataset.i));
+  // ── The desk menu (todo-desk-menu.js) ──
+  const deskPicker = wireDeskMenu(state, {
+    button: deskBtn,
+    menu: deskMenu,
+    current: targetDesk,
+    onPick: (id) => {
+      picked = true;
+      deskId = id;
+      if (file && file.deskId !== id) file = null;
+      paint();
+      title.focus();
+    },
+    onDismiss: (how) => { if (how === "escape") deskBtn.focus(); },
   });
-  deskMenu.addEventListener("keydown", (e) => {
-    const rows = [...deskMenu.querySelectorAll(".todo-search-row")];
-    const i = rows.indexOf(document.activeElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      closeMenu(true);
-    } else if (e.key === "Tab") closeMenu();
-  });
+  deskBtn.addEventListener("click", () => deskPicker.toggle());
 
   // A desk renamed or removed, or the desk in front changing, shows on
   // the button.
@@ -242,7 +199,7 @@ export function mountComposer(state, host, { onCreated = null } = {}) {
     el,
     focus() { title.focus({ preventScroll: true }); },
     destroy() {
-      closeMenu();
+      deskPicker.close();
       for (const ev of EVENTS) state.off(ev, paint);
       notes.destroy();
       el.remove();

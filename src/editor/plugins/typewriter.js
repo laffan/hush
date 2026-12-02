@@ -11,7 +11,8 @@
  * never carries the padding lines.
  */
 
-import { Annotation } from "@codemirror/state";
+import { Annotation, EditorSelection, Prec } from "@codemirror/state";
+import { keymap } from "@codemirror/view";
 
 export const typewriterRunwayAnnotation = Annotation.define();
 
@@ -152,6 +153,32 @@ export function stripTypewriterRunway(view) {
  */
 export function stripTypewriterRunwayText(text) {
   return text.replace(/[\s]+$/u, "");
+}
+
+/**
+ * ⌘↓ / ⌘End (and their ⇧ selections) in the main editor while typewriter
+ * mode is on: to the end of the text, not of the buffer. CodeMirror's
+ * `cursorDocEnd` went to the foot of the runway — a screen of blank lines
+ * — and the scroll lock then put that at the boundary, with every line of
+ * the document scrolled away above it. A ratchet still keeps those keys
+ * dead: its keymap (ratchet.js) is `Prec.highest` and runs first. Panes
+ * and stack columns don't need it: their runway is padding, not lines.
+ */
+export function typewriterDocEnd(state) {
+  const go = (extend) => (view) => {
+    if (!state.typewriterMode) return false;
+    const end = stripTypewriterRunwayText(view.state.doc.toString()).length;
+    const { anchor } = view.state.selection.main;
+    view.dispatch({
+      selection: extend ? EditorSelection.range(anchor, end) : EditorSelection.cursor(end),
+      userEvent: "select",
+    });
+    return true;
+  };
+  return Prec.high(keymap.of([
+    { key: "Mod-ArrowDown", run: go(false), shift: go(true) },
+    { key: "Mod-End", run: go(false), shift: go(true) },
+  ]));
 }
 
 export function removeTypewriterBoundary(view, state) {

@@ -4,9 +4,83 @@
  * Obsidian-style comments (%%). Each wraps the selection less any
  * whitespace at its ends (`trimmedSelection`). Blockquote (`> `) works
  * by line instead: every line the selection touches.
+ *
+ * With nothing selected a toggle opens an empty pair (`****`, caret in
+ * the middle) for the word about to be typed, and the pair is *open*
+ * (`openPairs`) until the first space: that space lands after the closing
+ * marker, so `⌘B word space` writes `**word** ` and the next word is
+ * plain. A space before anything is written takes the empty pair away
+ * again, and the same toggle pressed at the pair's end steps out of it
+ * (or, still empty, takes it away). The caret leaving the pair, or either
+ * marker being edited, closes it without a trace. `formatCloseOnSpace`
+ * carries the field and the space's input handler, in both extension
+ * lists (editor.js and base-extensions.js).
  */
-import { EditorSelection } from "@codemirror/state";
+import { EditorSelection, StateEffect, StateField } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { bypassRatchet } from "./ratchet.js";
+
+/** The open pairs, outermost first, each `{ marker, from, to }` —
+ *  `from`..`to` is what lies between its markers. A toggle inside an
+ *  open pair (⌘B, then ⌘I) opens one inside it. */
+const setOpenPairs = StateEffect.define();
+
+const openPairs = StateField.define({
+  create: () => null,
+  update(pairs, tr) {
+    for (const e of tr.effects) if (e.is(setOpenPairs)) return e.value;
+    if (!pairs) return null;
+    const { doc, selection } = tr.state;
+    const sel = selection.main;
+    if (selection.ranges.length > 1 || !sel.empty) return null;
+    const kept = pairs.map((p) => (tr.docChanged
+      ? { marker: p.marker, from: tr.changes.mapPos(p.from, -1), to: tr.changes.mapPos(p.to, 1) }
+      : p)).filter((p) => {
+      const m = p.marker.length;
+      return sel.head >= p.from && sel.head <= p.to && p.from >= m && p.to + m <= doc.length
+        && doc.sliceString(p.from - m, p.from) === p.marker && doc.sliceString(p.to, p.to + m) === p.marker;
+    });
+    return kept.length ? kept : null;
+  },
+});
+
+/** A space typed at the innermost open pair's end goes after its closing
+ *  marker — and after those of the pairs around it that close right
+ *  there too. Also a replacement that ends in one there: an autocorrected
+ *  word, on iPad, arrives as the word and its space in one change. A
+ *  space with nothing written yet takes the empty pairs away instead. */
+const closeOnSpace = EditorView.inputHandler.of((view, from, to, text) => {
+  const pairs = view.state.field(openPairs, false);
+  const inner = pairs?.[pairs.length - 1];
+  if (!inner || !text.endsWith(" ") || to !== inner.to || from < inner.from) return false;
+  const body = text.slice(0, -1);
+  if (inner.from === inner.to && !body) {
+    let a = inner.from - inner.marker.length;
+    let b = inner.to + inner.marker.length;
+    for (let i = pairs.length - 2; i >= 0 && pairs[i].from === a && pairs[i].to === b; i--) {
+      a -= pairs[i].marker.length;
+      b += pairs[i].marker.length;
+    }
+    view.dispatch({
+      changes: { from: a, to: b, insert: " " },
+      selection: EditorSelection.cursor(a + 1),
+      effects: setOpenPairs.of(null),
+      userEvent: "input.type",
+    });
+    return true;
+  }
+  let end = inner.to + inner.marker.length;
+  for (let i = pairs.length - 2; i >= 0 && pairs[i].to === end; i--) end += pairs[i].marker.length;
+  view.dispatch({
+    changes: [{ from, to, insert: body }, { from: end, insert: " " }],
+    selection: EditorSelection.cursor(end + body.length - (to - from) + 1),
+    effects: setOpenPairs.of(null),
+    userEvent: "input.type",
+  });
+  return true;
+});
+
+export const formatCloseOnSpace = [openPairs, closeOnSpace];
 
 /** The selection with any leading / trailing whitespace and line breaks
  *  left out, so markers sit flush against the first and last non-blank
@@ -33,9 +107,34 @@ function toggleWrap(view, marker, annotations) {
   const mLen = marker.length;
 
   if (sel.empty) {
+    // The same toggle at the end of its open pair steps out of it — or,
+    // with nothing written inside yet, takes the pair away.
+    const pairs = view.state.field(openPairs, false) || [];
+    const inner = pairs[pairs.length - 1];
+    if (inner && inner.marker === marker && sel.head === inner.to) {
+      const outer = pairs.slice(0, -1);
+      if (inner.from === inner.to) {
+        view.dispatch({
+          changes: { from: inner.from - mLen, to: inner.to + mLen },
+          selection: EditorSelection.cursor(inner.from - mLen),
+          effects: setOpenPairs.of(outer.length ? outer.map((p) => ({ ...p, to: p.to - 2 * mLen })) : null),
+          annotations,
+        });
+      } else {
+        view.dispatch({
+          selection: EditorSelection.cursor(inner.to + mLen),
+          effects: setOpenPairs.of(outer.length ? outer : null),
+          annotations,
+        });
+      }
+      return true;
+    }
+    const at = sel.head + mLen;
     view.dispatch({
       changes: { from: sel.head, insert: marker + marker },
-      selection: EditorSelection.cursor(sel.head + mLen),
+      selection: EditorSelection.cursor(at),
+      // Pairs this one opens inside reach past it now.
+      effects: setOpenPairs.of([...pairs.map((p) => ({ ...p, to: p.to + 2 * mLen })), { marker, from: at, to: at }]),
       annotations,
     });
     return true;

@@ -25,7 +25,7 @@ import { collectVisibleDocs, handleDocMultiClick, installDragSelect } from "./fi
 import {
   handleRename, handleRevealInFinder, handleConvertContainer,
   handleDuplicate, handleDelete, handleEmptyTrash, handleOpenAsStack,
-  handleConvertProjectToDoc, handleConvertProject,
+  handleConvertProjectToDoc, handleConvertProject, handleExportNode,
   handleRestore, handlePermanentDelete, handleDeskAction, handleOpenInNewWindow,
 } from "./files-panel-actions.js";
 import { isTabMarkerItem, augmentTreeWithTabs, stripTabMarkersFromTree, renderTabMarkerRow, openDocAtTab } from "./files-panel-tabs.js";
@@ -539,8 +539,9 @@ function dispatchRowAction(action, nodeId, opts) {
     if (node?.fileId) {
       import("../pdf/pdf-proofread.js").then((m) => m.createProofNotebook(storedState, node.fileId));
     }
-  } else if (action === "export-archive") {
-    import("./archive-export.js").then((m) => m.exportArchive(storedState, nodeId));
+  } else if (action === "export-archive" || action === "export") {
+    if (action === "export") void handleExportNode(nodeId, storedState);
+    else import("./archive-export.js").then((m) => m.exportArchive(storedState, nodeId));
   } else if (action === "organize-archive") {
     const node = findNode(storedState.fileTree, nodeId);
     if (node) import("../sync/desk-adopt-settle.js").then((m) => m.organizeArchive(storedState, node));

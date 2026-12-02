@@ -7,12 +7,17 @@
  * shape payloads are joined in shelf order — top-to-bottom, left-to-right
  * — with blank lines between). Over a registered notebook canvas a
  * multi-shape payload lands as separate text shapes whose relative
- * positions are preserved, anchored at the drop point. Holding Shift at
- * drop deletes the source. A card carried this way (⌘-drag on a canvas)
- * lands as plain text and leaves — what its insert-at-cursor button
- * does, at the drop point (cards/card-drop.js) — unless Shift is held at
- * the drop (⌘⇧), which leaves the card where it was: for cards Shift
- * means keep, the other way round.
+ * positions are preserved, anchored at the drop point.
+ *
+ * ⌘-drag moves: the source is taken away once the payload lands. ⌘⇧-drag
+ * copies: with Shift held at the drop the source stays. Cards carried
+ * this way (⌘-drag on a canvas) follow the same rule — they land as plain
+ * text and leave, what their insert-at-cursor button does, at the drop
+ * point (cards/card-drop.js), unless Shift keeps them. (Until text and
+ * cards were brought into line, a text drag was the other way round —
+ * Shift moved — except on iPad, which always moved.) A source with no
+ * `onDrop` (a bookmark, a Zotero highlight) has nothing to take away, so
+ * its drag is always a copy.
  */
 import { EditorView } from "@codemirror/view";
 import { isCmdHeld } from "../cmd-button.js";
@@ -56,15 +61,13 @@ export function liveNotebookCanvases() {
  * @param {PointerEvent} opts.initialEvent
  * @param {(deleteSource: boolean, landed: boolean) => void} [opts.onDrop]
  *   Called when the drag ends: `deleteSource` is true when the source
- *   should be removed (Shift was held at pointerup — for `cards`, when
- *   it wasn't), `landed` whether anything was dropped.
- * @param {boolean} [opts.cards]  The payload is cards only: it leaves its
- *   canvas on landing, and Shift keeps it instead.
+ *   should be removed (Shift wasn't held at pointerup), `landed` whether
+ *   anything was dropped.
  * @param {{ restore(): void, take(): void }} [opts.back]  Cards carried
  *   off a canvas: undoing their words' landing in a Doc puts them back
  *   (cards/card-return.js).
  */
-export function startTextDrag({ text, shapes, anchorId, image, editorText, initialEvent, onDrop, onClickNoMove, back, cards = false }) {
+export function startTextDrag({ text, shapes, anchorId, image, editorText, initialEvent, onDrop, onClickNoMove, back }) {
   // Normalise: derive the text payload from shapes when needed, ordered
   // top-to-bottom / left-to-right so CM drops land in reading order.
   const hasShapes = Array.isArray(shapes) && shapes.length > 0;
@@ -102,9 +105,9 @@ export function startTextDrag({ text, shapes, anchorId, image, editorText, initi
   ghost.style.top = initialEvent.clientY + 12 + "px";
   document.documentElement.appendChild(ghost);
 
-  // Whether a drop with Shift in this state takes the source away. iPad
-  // has no Shift modifier → a text drag defaults to move, not copy.
-  const removes = (shift) => (cards ? !shift : shift || document.documentElement.classList.contains("ios"));
+  // Whether a drop with Shift in this state takes the source away: ⌘-drag
+  // moves, ⌘⇧-drag copies (and a source that can't be taken away copies).
+  const removes = (shift) => !!onDrop && !shift;
   let shiftHeld = !!initialEvent.shiftKey;
   updateGhostMode(ghost, removes(shiftHeld));
 
@@ -211,9 +214,8 @@ export function isTextDragging() {
  * Wire a notebook canvas as a cmd-drag source. A cmd-mousedown on a text
  * shape starts a drag with that shape's text; if multiple text shapes are
  * selected and the click lands on one of them, the whole selection is
- * carried (with relative positions preserved for notebook drops). Shift
- * at drop deletes the source shape(s) — cards the other way round: they
- * leave on landing, and Shift keeps them.
+ * carried (with relative positions preserved for notebook drops). The
+ * source shape(s) leave on landing; Shift held at the drop keeps them.
  *
  * @param {HTMLCanvasElement} canvasEl
  * @param {HTMLElement} containerEl Ancestor of canvasEl.
@@ -275,8 +277,8 @@ export function attachNotebookTextShapeDrag(canvasEl, containerEl, state, helper
       }
     }
 
-    // Cards only: they arrive as plain text and leave the canvas — or,
-    // with Shift held at the drop, stay (startTextDrag's `cards`).
+    // Cards only: they arrive as plain text, and a Doc's undo puts them
+    // back on the canvas (cards/card-return.js).
     const cardsOnly = shapes.every((s) => s.card);
 
     e.preventDefault();
@@ -287,7 +289,6 @@ export function attachNotebookTextShapeDrag(canvasEl, containerEl, state, helper
       anchorId: hit.id,
       editorText,
       initialEvent: e,
-      cards: cardsOnly,
       back: cardsOnly ? canvasReturn(state, shapes.map((s) => s.id)) : null,
       // Cmd+click (no drag) opens the shape's sole link even when the
       // precise hit-test missed (canvas geometry drifts on wrapped text).

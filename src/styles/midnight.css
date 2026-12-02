@@ -26,6 +26,13 @@ html.midnight-mode .cm-editor .cm-youarehere-note {
   background: color-mix(in srgb, var(--midnight-fg, #b3b3b3) 9%, transparent);
 }
 
+/* The Inbox's week-old timestamp keeps its emphasis (the raised opacity)
+   but drops its red: it would be the one saturated thing on a black
+   screen, as it is under focus mode (focus-mode.css). */
+html.midnight-mode .tree-item-inbox-edited.stale {
+  filter: grayscale(1);
+}
+
 /* The reminder at the top of the style editor's style list while
    midnight mode is on (sidebar/style-editor-modal.js). Quiet on purpose:
    one muted line, with the way out beside it. */

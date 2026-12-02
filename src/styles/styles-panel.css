@@ -195,8 +195,9 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 2px;
+  gap: 10px;
+  /* Room for the chosen card's outline (2 px, 1 px off its edge). */
+  padding: 3px;
 }
 
 .style-editor-row {
@@ -212,64 +213,81 @@
   position: relative;
 }
 
-.style-editor-row.active {
-  outline-color: var(--fg);
+/* ---- The list: a card per style (sidebar/style-rail-cards.js) ----
+   Its name, then the style in light and in dark — each the card's full
+   width and 50 px high, lorem ipsum in the style's font and colours
+   with its caret in the first line, clipped at the box. The chosen
+   style's card is outlined. (The plain `.style-editor-row` rule above is
+   the settings form's row now; the list used it too until the cards.) */
+.style-card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-border, rgba(128, 128, 128, 0.25));
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.15s, background 0.15s;
 }
-
-.style-editor-row-name {
+.style-card:hover { background: rgba(128, 128, 128, 0.07); }
+.style-card.active { outline-color: var(--fg); }
+.style-card:focus-visible { outline-color: color-mix(in srgb, var(--fg) 45%, transparent); }
+.style-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  padding: 0 2px 0 3px;
+}
+.style-card-name {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* Follow the app foreground so the name flips with light/dark rather than
-     inheriting the document's default black. */
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--fg);
 }
-
-/* Light/dark preview chips on each rail row — an "Aa" painted with that
-   appearance's text-on-background, in the style's own font. */
-.style-editor-row-swatches {
-  display: inline-flex;
-  gap: 3px;
-  flex: 0 0 auto;
-}
-
-.style-editor-row-swatch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 18px;
-  border-radius: 3px;
-  font-size: 11px;
-  line-height: 1;
-  border: 1px solid rgba(128, 128, 128, 0.3);
+.style-card-preview {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
   overflow: hidden;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  font-size: 13px;
+  /* Long words break rather than run out sideways under the clip. */
+  overflow-wrap: anywhere;
 }
-
-.style-editor-row-actions {
-  display: none;
-  gap: 2px;
-}
-
-.style-editor-row:hover .style-editor-row-actions {
+/* A static caret: the pane beside the list shows the idle animation. */
+.style-card-caret { animation: none; }
+.style-card-actions {
   display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
 }
-
-.style-editor-row-actions button {
+.style-card:hover .style-card-actions,
+.style-card:focus-within .style-card-actions { opacity: 1; }
+.style-card-actions button {
   width: 20px;
   height: 20px;
   background: none;
   border: none;
-  color: inherit;
+  color: var(--fg);
   cursor: pointer;
   opacity: 0.55;
   border-radius: 3px;
   font-size: 13px;
   line-height: 1;
 }
-
-.style-editor-row-actions button:hover {
+.style-card-actions button:hover {
   opacity: 1;
   background: rgba(128, 128, 128, 0.18);
 }
