@@ -10,6 +10,7 @@ import {
 } from "./shelf-label";
 import { perf } from "../perf-hud"; // PERF-HUD (temporary)
 import { makeShelfBookmarksSection } from "./shelf-bookmarks";
+import { renderShelfDocMode } from "./shelf-doc-mode";
 
 interface ShelfNode {
   id: string; type: string; label: string; excerpt: string;
@@ -88,9 +89,21 @@ export function createShelfPanel(
 
   // Persistent search container (kept across rebuilds so the input keeps
   // focus while the user types).
-  const searchContainer = h("div", { style: { position: "relative", marginBottom: "8px" } });
+  const searchContainer = h("div", { style: { display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" } });
+  const searchBox = h("div", { style: { position: "relative", flex: "1", minWidth: "0" } });
   const searchInput = h("input", { attrs: { type: "text", placeholder: "Search..." }, style: { width: "100%", padding: "6px 28px 6px 8px", borderRadius: "6px", fontSize: "13px", outline: "none", boxSizing: "border-box" } }) as HTMLInputElement;
-  searchContainer.appendChild(searchInput);
+  searchBox.appendChild(searchInput);
+  searchContainer.appendChild(searchBox);
+  // Doc mode: the list reads as a document (shelf-doc-mode.ts).
+  let docMode = false;
+  const docToggle = h("button", {
+    attrs: { title: "Show full text", "aria-pressed": "false" },
+    style: { flex: "none", width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "6px", cursor: "pointer", padding: "0" },
+    onClick: () => { docMode = !docMode; docToggle.setAttribute("aria-pressed", String(docMode)); rebuildBody(); },
+  }) as HTMLButtonElement;
+  docToggle.appendChild(icon("file-doc", 15));
+  docToggle.classList.add("notebook-shelf-doc-toggle");
+  searchContainer.appendChild(docToggle);
   searchInput.addEventListener("input", () => { search = searchInput.value; rebuildBody(); });
   let searchClearBtn: HTMLButtonElement | null = null;
 
@@ -262,9 +275,11 @@ export function createShelfPanel(
     searchInput.style.border = `1px solid ${inputBorder}`;
     searchInput.style.background = inputBg;
     searchInput.style.color = fg;
+    docToggle.style.color = docMode ? theme.accent : muted;
+    docToggle.style.background = docMode ? (theme.variant === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)") : "transparent";
     if (search && !searchClearBtn) {
       searchClearBtn = h("button", { text: "\u00d7", style: { position: "absolute", right: "14px", top: "50%", transform: "translateY(-50%)", border: "none", background: "none", cursor: "pointer", fontSize: "16px", color: muted }, onClick: () => { search = ""; searchInput.value = ""; rebuildBody(); } }) as HTMLButtonElement;
-      searchContainer.appendChild(searchClearBtn);
+      searchBox.appendChild(searchClearBtn);
     } else if (!search && searchClearBtn) {
       searchClearBtn.remove();
       searchClearBtn = null;
@@ -380,8 +395,8 @@ export function createShelfPanel(
     const pinnedItems = filtered.filter((n) => pinned.has(n.id));
     const unpinnedItems = filtered.filter((n) => !pinned.has(n.id));
 
-    // Pinned
-    if (pinnedItems.length > 0) {
+    // Pinned (Doc mode reads the whole canvas in order, so it has none)
+    if (pinnedItems.length > 0 && !docMode) {
       const section = h("div", { style: { padding: "4px 0", borderBottom: `1px solid ${border}` } });
       const pinnedHeader = h("div", { style: { fontSize: "11px", fontWeight: "600", color: muted, textTransform: "uppercase", letterSpacing: "0.5px", padding: "4px 0", display: "flex", alignItems: "center", gap: "4px" } });
       const pinnedIcon = icon("pin", 11);
@@ -430,10 +445,17 @@ export function createShelfPanel(
 
     // All items
     const scrollArea = h("div", { style: { flex: "1", overflowY: "auto", padding: "4px 0" } });
-    if (unpinnedItems.length === 0 && visiblePanes.length === 0 && !bookmarkSection) {
+    const drawn = docMode
+      ? renderShelfDocMode(scrollArea, state, shelfShapes, {
+        search, activeTag,
+        searchHlBg: theme.variant === "dark" ? "rgba(255, 224, 102, 0.25)" : "rgba(255, 213, 0, 0.35)",
+        onFocus: (id) => state.focusShape(id, undefined, isOpen ? panel.offsetWidth : 0),
+      })
+      : unpinnedItems.length;
+    if (drawn === 0 && visiblePanes.length === 0 && !bookmarkSection) {
       scrollArea.appendChild(h("div", { text: "No items. Add shapes to the canvas.", style: { padding: "16px", textAlign: "center", fontSize: "12px", color: muted } }));
     }
-    unpinnedItems.forEach((n) => scrollArea.appendChild(makeNodeRow(n, false)));
+    if (!docMode) unpinnedItems.forEach((n) => scrollArea.appendChild(makeNodeRow(n, false)));
     body.appendChild(scrollArea);
   }
 
