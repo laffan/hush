@@ -242,6 +242,10 @@ pub struct AppSettings {
     pub shortcut_blockquote: String,
     #[serde(default = "default_shortcut_insert_footnote")]
     pub shortcut_insert_footnote: String,
+    #[serde(default = "default_shortcut_text_size_up")]
+    pub shortcut_text_size_up: String,
+    #[serde(default = "default_shortcut_text_size_down")]
+    pub shortcut_text_size_down: String,
 
     // D.R.Y. highlighting
     #[serde(default = "default_dry_range")]
@@ -919,6 +923,8 @@ impl Default for AppSettings {
             shortcut_blockquote: default_shortcut_blockquote(),
             shortcut_comment: default_shortcut_comment(),
             shortcut_insert_footnote: default_shortcut_insert_footnote(),
+            shortcut_text_size_up: default_shortcut_text_size_up(),
+            shortcut_text_size_down: default_shortcut_text_size_down(),
             dry_range: default_dry_range(),
             dry_stopwords: default_dry_stopwords(),
             dry_ignore_proper_nouns: false,

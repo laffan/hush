@@ -16,8 +16,8 @@
  * carries the field and the space's input handler, in both extension
  * lists (editor.js and base-extensions.js).
  */
-import { EditorSelection, StateEffect, StateField } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorSelection, Prec, StateEffect, StateField } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
 import { bypassRatchet } from "./ratchet.js";
 
 /** The open pairs, outermost first, each `{ marker, from, to }` —
@@ -80,7 +80,34 @@ const closeOnSpace = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
-export const formatCloseOnSpace = [openPairs, closeOnSpace];
+/** A blockquote holds at most one empty line. Enter on a quote line with
+ *  nothing after its `>` marks doesn't continue the quote (markdown's own
+ *  Enter would give it a second empty line, and only a third Enter got
+ *  out): the marks go, the line is left blank — one empty line between
+ *  the quote and what follows, which a markdown parser needs, or the next
+ *  words are read as more of the quote — and the caret starts normal text
+ *  on the line under it. Rides in `formatCloseOnSpace`, so it reaches
+ *  both extension lists with it. */
+const blockquoteExit = Prec.high(keymap.of([{
+  key: "Enter",
+  run(view) {
+    const { state } = view;
+    if (state.selection.ranges.length > 1) return false;
+    const sel = state.selection.main;
+    if (!sel.empty) return false;
+    const line = state.doc.lineAt(sel.head);
+    if (!/^\s*>[\s>]*$/.test(line.text)) return false;
+    view.dispatch({
+      changes: { from: line.from, to: line.to, insert: "\n" },
+      selection: EditorSelection.cursor(line.from + 1),
+      scrollIntoView: true,
+      userEvent: "input",
+    });
+    return true;
+  },
+}]));
+
+export const formatCloseOnSpace = [openPairs, closeOnSpace, blockquoteExit];
 
 /** The selection with any leading / trailing whitespace and line breaks
  *  left out, so markers sit flush against the first and last non-blank
@@ -196,8 +223,33 @@ export function toggleHighlight(view) {
   return toggleWrap(view, "==");
 }
 
-/** Toggle %%comment%% on the selection (Obsidian-flavored markdown). */
+/** Toggle %%comment%% on the selection (Obsidian-flavored markdown).
+ *
+ *  With nothing selected a comment isn't the next word, it is a note:
+ *  it opens as `%%  %%` with the caret between the two spaces, and it
+ *  doesn't close at the first space the way the other toggles' pairs do.
+ *  The same key pressed again in a comment that is still empty
+ *  (`%% | %%`) takes it away. */
 export function toggleComment(view) {
+  const sel = view.state.selection.main;
+  if (sel.empty && view.state.selection.ranges.length === 1) {
+    const doc = view.state.doc;
+    const at = sel.head;
+    if (doc.sliceString(Math.max(0, at - 3), at) === "%% " && doc.sliceString(at, at + 3) === " %%") {
+      view.dispatch({
+        changes: { from: at - 3, to: at + 3 },
+        selection: EditorSelection.cursor(at - 3),
+        userEvent: "input.format",
+      });
+      return true;
+    }
+    view.dispatch({
+      changes: { from: at, insert: "%%  %%" },
+      selection: EditorSelection.cursor(at + 3),
+      userEvent: "input.format",
+    });
+    return true;
+  }
   return toggleWrap(view, "%%");
 }
 

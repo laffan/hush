@@ -139,6 +139,8 @@ export async function initSettingsInto(rootEl, saveCallback) {
   if (!settings.shortcutItalic) settings.shortcutItalic = "Mod+I";
   if (!settings.shortcutHighlight) settings.shortcutHighlight = "Mod+=";
   if (!settings.shortcutComment) settings.shortcutComment = "Mod+/";
+  if (!settings.shortcutTextSizeUp) settings.shortcutTextSizeUp = "Mod+Shift+=";
+  if (!settings.shortcutTextSizeDown) settings.shortcutTextSizeDown = "Mod+Shift+-";
   if (!settings.shortcutStrikethrough) settings.shortcutStrikethrough = "Mod+-";
   if (!settings.shortcutBlockquote) settings.shortcutBlockquote = "Mod+.";
   if (!settings.shortcutInsertFootnote) settings.shortcutInsertFootnote = "Mod+Shift+M";

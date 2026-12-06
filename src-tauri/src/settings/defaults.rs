@@ -258,6 +258,12 @@ pub fn default_shortcut_blockquote() -> String {
 pub fn default_shortcut_comment() -> String {
     "Mod+/".to_string()
 }
+pub fn default_shortcut_text_size_up() -> String {
+    "Mod+Shift+=".to_string()
+}
+pub fn default_shortcut_text_size_down() -> String {
+    "Mod+Shift+-".to_string()
+}
 pub fn default_shortcut_insert_footnote() -> String {
     "Mod+Shift+M".to_string()
 }

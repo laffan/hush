@@ -297,6 +297,8 @@ export function createDefaultSettings() {
     shortcutItalic: "Mod+I",
     shortcutHighlight: "Mod+=",
     shortcutComment: "Mod+/",
+    shortcutTextSizeUp: "Mod+Shift+=",
+    shortcutTextSizeDown: "Mod+Shift+-",
     shortcutStrikethrough: "Mod+-",
     shortcutBlockquote: "Mod+.",
     shortcutInsertFootnote: "Mod+Shift+M",

@@ -35,6 +35,7 @@ import {
   toggleBold, toggleItalic, toggleHighlight, toggleComment, toggleStrikethrough, toggleBlockquote,
 } from "./formatting.js";
 import { insertFootnote } from "./plugins/footnotes.js";
+import { changeTextSize } from "./text-size.js";
 import { openZoteroModal } from "../zotero.js";
 import { openShuffleEditor } from "./shuffle-editor.js";
 import { toggleWordCount } from "./plugins/word-count.js";
@@ -339,6 +340,9 @@ export function buildEditorCommands() {
     shortcutStrikethrough: (_state, view) => (view ? toggleStrikethrough(view) : false),
     shortcutBlockquote: (_state, view) => (view ? toggleBlockquote(view) : false),
     shortcutInsertFootnote: (_state, view) => (view ? insertFootnote(view) : false),
+    // ⌘⇧= / ⌘⇧- — the plain keys are Highlight / Strikethrough.
+    shortcutTextSizeUp: (state) => changeTextSize(state, 1),
+    shortcutTextSizeDown: (state) => changeTextSize(state, -1),
     // A Doc's selection, or a canvas's selected text shapes — see
     // cards/card-commands.js for why the focus test lives there.
     shortcutMakeCard: (state, view) => makeCardCommand(state, view),

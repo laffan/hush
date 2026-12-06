@@ -77,6 +77,8 @@ export const shortcutCategories = [
       { key: "shortcutStrikethrough", label: "Strikethrough" },
       { key: "shortcutBlockquote", label: "Blockquote" },
       { key: "shortcutInsertFootnote", label: "Insert footnote" },
+      { key: "shortcutTextSizeUp", label: "Larger text" },
+      { key: "shortcutTextSizeDown", label: "Smaller text" },
       { key: "shortcutMakeCard", label: "Make a card from the selection (or an empty one)" },
       { key: "shortcutCopyCard", label: "Make a card from a copy of the selection (or an empty one)" },
     ],
