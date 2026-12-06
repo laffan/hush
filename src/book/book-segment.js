@@ -100,6 +100,9 @@ export function bookHighlight(appState, headingSize) {
  *   onChange(segDoc, changes)   — its text changed (a ChangeSet)
  *   onCaret(segDoc, view)       — the selection moved, in `view`
  *   onEdge(segDoc, dir)         — ↑ / ↓ past its first / last line
+ *   onDrawn(view)               — one of its views was redrawn (after
+ *                                 an edit, once the pages' offsets
+ *                                 have followed it)
  */
 export function createSegmentDoc(appState, seg, content, style, hooks) {
   const { extensions, themeComp, highlightComp } = createBaseExtensions(appState, null, {
@@ -132,6 +135,9 @@ export function createSegmentDoc(appState, seg, content, style, hooks) {
       ...extensions,
       titlesField(seg),
       EditorView.scrollHandler.of(() => true),
+      // An edit reaches onDrawn from apply(), after onChange; this is for
+      // CodeMirror's own redraws (its measuring, its scroll anchor).
+      EditorView.updateListener.of((u) => { if (!u.docChanged) hooks.onDrawn?.(u.view); }),
     ],
   });
   // Body at the book's heading size (the desk's own is in the extensions).
@@ -179,6 +185,7 @@ export function createSegmentDoc(appState, seg, content, style, hooks) {
         let changes = null;
         for (const tr of trs) if (tr.docChanged) changes = changes ? changes.compose(tr.changes) : tr.changes;
         hooks.onChange?.(doc, changes);
+        for (const v of views) hooks.onDrawn?.(v);
       }
       if (from && trs.some((tr) => tr.selection || tr.docChanged)) hooks.onCaret?.(doc, from);
     },

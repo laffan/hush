@@ -23,11 +23,11 @@ export function createSpread(spreadEl, hooks = {}) {
   const pages = [0, 1].map((side) => {
     const page = document.createElement("div");
     page.className = `bk-page ${side ? "bk-page-right" : "bk-page-left"}`;
-    const head = document.createElement("div");
-    head.className = "bk-running-head";
+    const folio = document.createElement("div");
+    folio.className = "bk-folio";
     const text = document.createElement("div");
     text.className = "bk-page-text bk-text";
-    page.append(head, text);
+    page.append(text, folio);
     spreadEl.appendChild(page);
     // A press on the page below its text puts the caret at the end of
     // the page's last slice.
@@ -40,10 +40,22 @@ export function createSpread(spreadEl, hooks = {}) {
       slot.sd.dispatch({ selection: { anchor: at } });
       slot.view.focus();
     });
-    return { page, head, text };
+    return { page, folio, text };
   });
   /** `{ side, sd, slice, box, view, want }` per slice on screen. */
   let slots = [];
+
+  /** Where `slot`'s view must scroll to for its slice, read from what
+   *  the view has drawn — or, when the slice's start isn't drawn, from
+   *  its estimate of the line's block, which the loop then corrects. */
+  function target(view, p, slice) {
+    const c = view.coordsAtPos(p, 1);
+    if (c) {
+      const base = view.contentDOM.getBoundingClientRect().top;
+      return Math.max(0, c.top - base + slice.delta0);
+    }
+    return Math.max(0, view.lineBlockAt(p).top + slice.delta0);
+  }
 
   async function place(slot) {
     const { view, slice } = slot;
@@ -52,7 +64,12 @@ export function createSpread(spreadEl, hooks = {}) {
     const sc = view.scrollDOM;
     const len = view.state.doc.length;
     const p = Math.min(slice.pos0, len);
-    let want = Math.max(0, view.lineBlockAt(p).top + slice.delta0);
+    // The first guess must be the drawn position whenever there is one.
+    // A slice that starts inside a wrapped paragraph — most pages of
+    // prose — has its start below the top of its line's block, so a
+    // guess from the block scrolled the page up by those lines for a
+    // frame before the loop put it back: a blink on every keystroke.
+    let want = target(view, p, slice);
     for (let i = 0; i < 5; i++) {
       slot.want = want;
       if (Math.abs(sc.scrollTop - want) > 0.5) sc.scrollTop = want;
@@ -69,6 +86,21 @@ export function createSpread(spreadEl, hooks = {}) {
     slot.placing = false;
   }
 
+  /**
+   * Put `view`'s slice back at the top of its box, now — called as the
+   * view is redrawn, so a page is never painted scrolled off its slice.
+   * An edit above a slice's start (on the facing page, say) moves the
+   * text under it, and CodeMirror's scroll anchor moves it again in its
+   * next measure; either, left for a frame, flashes the page.
+   */
+  function hold(view) {
+    const slot = slots.find((s) => s.view === view);
+    if (!slot || !view.dom.isConnected) return;
+    const want = target(view, Math.min(slot.slice.pos0, view.state.doc.length), slot.slice);
+    slot.want = want;
+    if (Math.abs(view.scrollDOM.scrollTop - want) > 0.5) view.scrollDOM.scrollTop = want;
+  }
+
   function makeSlot(side, slice) {
     const box = document.createElement("div");
     box.className = "bk-slice";
@@ -76,9 +108,16 @@ export function createSpread(spreadEl, hooks = {}) {
     pages[side].text.appendChild(box);
     const view = slice.sd.attach(box);
     const slot = { side, sd: slice.sd, slice, box, view, want: 0, placing: false };
+    // Anything else that scrolls the view (the browser keeping a caret
+    // in sight): put it right as the event comes, then check the place.
     let pending = false;
     view.scrollDOM.addEventListener("scroll", () => {
-      if (slot.placing || pending || Math.abs(view.scrollDOM.scrollTop - slot.want) < 0.5) return;
+      const sc = view.scrollDOM;
+      if (slot.placing || Math.abs(sc.scrollTop - slot.want) < 0.5) return;
+      if (!view.dom.isConnected) return;
+      slot.want = target(view, Math.min(slot.slice.pos0, view.state.doc.length), slot.slice);
+      if (Math.abs(sc.scrollTop - slot.want) > 0.5) sc.scrollTop = slot.want;
+      if (pending) return;
       pending = true;
       requestAnimationFrame(() => { pending = false; void place(slot); });
     }, { passive: true });
@@ -91,12 +130,11 @@ export function createSpread(spreadEl, hooks = {}) {
   }
 
   /**
-   * Show `left` and `right` (pages, or null for none). `meta` per side:
-   * `{ head, opening }` — the running head's text, and whether the page
-   * opens a chapter (no running head there). Resolves once every view
-   * sits at its slice.
+   * Show `left` and `right` (pages, or null for none), numbered
+   * `folios` (a number per side, or null while it isn't known).
+   * Resolves once every view sits at its slice.
    */
-  async function render(left, right, meta = [{}, {}]) {
+  async function render(left, right, folios = [null, null]) {
     const want = [];
     [left, right].forEach((pg, side) => (pg?.slices || []).forEach((slice) => want.push({ side, slice })));
     const same = want.length === slots.length
@@ -115,10 +153,17 @@ export function createSpread(spreadEl, hooks = {}) {
     [left, right].forEach((pg, side) => {
       const p = pages[side];
       p.page.classList.toggle("bk-page-blank", !pg || !pg.slices.length);
-      p.page.classList.toggle("bk-page-opening", !!meta[side]?.opening);
-      p.head.textContent = meta[side]?.opening ? "" : (meta[side]?.head || "");
     });
+    setFolios(folios);
     await Promise.all(slots.map(place));
+  }
+
+  /** Number the pages on screen; a blank page goes unnumbered. */
+  function setFolios(folios) {
+    pages.forEach((p, side) => {
+      const n = p.page.classList.contains("bk-page-blank") ? null : folios[side];
+      p.folio.textContent = n == null ? "" : String(n);
+    });
   }
 
   /** The slot showing offset `pos` of document `sd`, or null. */
@@ -134,6 +179,8 @@ export function createSpread(spreadEl, hooks = {}) {
 
   return {
     render,
+    setFolios,
+    hold,
     slotAt,
     get slots() { return slots; },
     pageEls: () => pages.map((p) => p.page),

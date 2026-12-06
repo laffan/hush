@@ -59,6 +59,7 @@ export function createReader(appState, els, opts) {
     },
     onCaret: (sd, view) => { caret = { sd, view, force: false }; kick(); },
     onEdge: (sd, dir) => edge(sd, dir),
+    onDrawn: (view) => spread.hold(view),
   };
 
   // ── Documents ────────────────────────────────────────────────────
@@ -168,12 +169,8 @@ export function createReader(appState, els, opts) {
     p = Math.floor(p / per) * per;
     const leaving = at.ci !== ci;
     at = { ci, p };
-    const title = chapters[ci].title;
-    const meta = per === 2
-      ? [{ head: project.name || "", opening: p === 0 }, { head: title, opening: false }]
-      : [{ head: p % 2 ? title : project.name || "", opening: p === 0 }, {}];
     const typing = spread.focused()?.sd || null;
-    await spread.render(pages[p] || null, per === 2 ? pages[p + 1] || null : null, meta);
+    await spread.render(pages[p] || null, per === 2 ? pages[p + 1] || null : null, folios());
     // A rebuilt spread drops the editor being written in: give the
     // keyboard back to whichever editor now shows its caret.
     if (typing && !spread.focused()) {
@@ -185,11 +182,66 @@ export function createReader(appState, els, opts) {
       const mine = new Set(flow.chapter(ci)?.segs || []);
       void flow.queue(() => { for (const sd of segs) if (!mine.has(sd)) flow.dropMeasure(sd); });
     }
+    void count();
     const place = placeOf(ci, p);
     if (place) {
       slider.setPosition(segs.indexOf(place.sd), place.offset / Math.max(1, place.sd.length));
       opts.onPlace?.({ fileId: place.fileId, offset: place.offset });
     }
+  }
+
+  // ── Page numbers ─────────────────────────────────────────────────
+  // A chapter's pages are numbered on from the chapters before it, each
+  // filling its last spread. Those chapters are laid out in the
+  // background, a page at a time between the reader's own jobs; until
+  // they are, the pages on screen go unnumbered.
+
+  let counting = false;
+  let lastKick = 0;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** The number of the page before chapter `ci`'s first, or null. */
+  function firstFolio(ci) {
+    let n = 0;
+    for (let k = 0; k < ci; k++) {
+      const c = flow.chapter(k);
+      if (!c?.done) return null;
+      n += Math.ceil(c.pages.length / per) * per;
+    }
+    return n;
+  }
+
+  /** The numbers of the pages on screen. */
+  function folios() {
+    const n = firstFolio(at.ci);
+    if (n == null) return [null, null];
+    return [n + at.p + 1, per === 2 ? n + at.p + 2 : null];
+  }
+
+  /** Lay out the chapters before the one on screen, so its pages can be
+   *  numbered. Runs until they are (again, after the type changes). */
+  async function count() {
+    if (counting) return;
+    counting = true;
+    try {
+      while (!destroyed) {
+        const k = chapters.findIndex((_, i) => i < at.ci && flow.chapter(i) && !flow.chapter(i).done);
+        if (k < 0) break;
+        const c = flow.chapter(k);
+        await flow.ensure(k, c.pages.length + 1);
+        if (c.done) {
+          // Measuring views are only kept for the chapter on screen.
+          void flow.queue(() => {
+            const mine = new Set(flow.chapter(at.ci)?.segs || []);
+            for (const sd of c.segs) if (!mine.has(sd)) flow.dropMeasure(sd);
+          });
+        }
+        // Out of the way of writing: a page laid out here holds up the
+        // reflow of the page being written on.
+        do await sleep(30); while (!destroyed && performance.now() - lastKick < 700);
+      }
+    } finally { counting = false; }
+    if (!destroyed) spread.setFolios(folios());
   }
 
   /** Turn (or, with `dir` 0, just go) to chapter `ci`, page `p`. */
@@ -256,6 +308,7 @@ export function createReader(appState, els, opts) {
 
   /** Re-read the pages and follow the caret, once per frame. */
   function kick() {
+    lastKick = performance.now();
     if (running) { again = true; return; }
     running = true;
     requestAnimationFrame(async () => {

@@ -296,22 +296,42 @@ export function createFlow(appState, measureHost) {
     });
   }
 
-  /** The page's text box changed size: every page is read again. */
+  // The size the next queued job will lay out at. A change is applied in
+  // the queue, never under a job that is measuring: a page read half at
+  // the old size and half at the new is how text ends up clipped.
+  let wantW = W;
+  let wantH = H;
+  let wantRoom = minRoom;
+
+  /** The page's text box, or the type's line height, changed: every
+   *  page is read again. Returns at once whether anything changed. */
   function setGeometry(w, h, lineHeight) {
-    if (Math.abs(w - W) < 0.5 && Math.abs(h - H) < 0.5) return false;
-    W = w;
-    H = h;
-    minRoom = Math.max(12, lineHeight || 24);
-    for (const { box } of measureViews.values()) {
-      box.style.width = W + "px";
-      box.style.height = H + "px";
-    }
-    invalidate();
+    const room = Math.max(12, lineHeight || 24);
+    const sized = Math.abs(w - wantW) >= 0.5 || Math.abs(h - wantH) >= 0.5;
+    if (!sized && Math.abs(room - wantRoom) < 0.5) return false;
+    wantW = w;
+    wantH = h;
+    wantRoom = room;
+    queue(() => {
+      W = wantW;
+      H = wantH;
+      minRoom = wantRoom;
+      for (const { box } of measureViews.values()) {
+        box.style.width = W + "px";
+        box.style.height = H + "px";
+      }
+      forget();
+    });
     return true;
   }
 
-  /** Forget every chapter's pages (the type changed). */
+  /** Forget every chapter's pages (the type changed), once the job
+   *  under way is done. */
   function invalidate() {
+    return queue(forget);
+  }
+
+  function forget() {
     for (const c of chapters.values()) {
       c.pages = [];
       c.next = c.segs.length ? { si: 0, pos: 0, delta: 0 } : null;
