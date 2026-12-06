@@ -1550,6 +1550,53 @@ button.desk-switcher-row.desk-switcher-dashboard {
   white-space: nowrap;
   min-width: 0;
 }
+/* ===== Doc subtitles =====
+   A comment or blockquote under a Doc's first line shows as a lighter
+   second line under its filename (files-panel-subtitle.js). The icon and
+   the fold arrow stay on the filename's line, as in an Inbox row; with
+   Show numbers on, the number stays there too and the subtitle starts
+   under the name. Until a row has one, its title span is inline, so a
+   row without a subtitle is laid out exactly as before. */
+.tree-item-titles { display: inline; }
+.tree-item-row.has-subtitle {
+  align-items: flex-start;
+}
+.tree-item-row.has-subtitle > .tree-type-icon {
+  margin-top: 2px;
+}
+.sl-item-content:has(> .sl-item-label .tree-item-row.has-subtitle) > .sl-fold-arrow {
+  align-self: flex-start;
+  margin-top: -2px;
+}
+.tree-item-row.has-subtitle .tree-item-name:not(.tree-item-inbox),
+.tree-item-row.has-subtitle .tree-item-inbox-name {
+  display: flex;
+  align-items: flex-start;
+}
+.tree-item-row.has-subtitle .tree-item-number {
+  flex-shrink: 0;
+  margin-right: 0.3em;
+}
+.tree-item-row.has-subtitle .tree-item-titles {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.tree-item-title,
+.tree-item-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.tree-item-subtitle {
+  font-size: 0.85em;
+  opacity: 0.55;
+}
+.tree-item-subtitle[hidden] { display: none; }
+
 /* ===== Inbox rows =====
    The Inbox is a staging area, so its rows say more than a filename:
    the file's last edit sits under the name, and turns red once the file

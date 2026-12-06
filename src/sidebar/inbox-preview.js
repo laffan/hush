@@ -139,7 +139,7 @@ export function excerptHtml(state, content, from, to) {
  *  opened this session), re-read when the file changes. */
 const docCache = new Map();
 
-async function loadDocContent(fileId, modified) {
+export async function loadDocContent(fileId, modified) {
   const hit = docCache.get(fileId);
   if (hit && hit.modified === modified) return hit.content;
   let content = null;

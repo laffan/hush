@@ -36,6 +36,7 @@ import {
   dropCardOnRow, dropCardOutside, trackCardRowHover, onCardIndexChange,
 } from "./files-panel-cards.js";
 import { hidesOverviewDoc } from "./files-panel-overview-badge.js";
+import { subtitledLabel, fillSubtitle } from "./files-panel-subtitle.js";
 import { importFileIntoPdf } from "../pdf/pdf-manual-import.js"; // static: its picker must open inside the click
 import { renderFlaggedSection } from "./files-panel-flagged.js";
 import { renderDeskYouAreHere } from "./files-panel-you-are-here.js";
@@ -238,11 +239,12 @@ export function createFilesPanel(container, state, hidePanel) {
           // Archive rows carry it too, without the Inbox's week-old red.
           // A card in any other expanded view doesn't: the date is the
           // Inbox's (and the Archive's) business, not the card's.
-          const label = `${numPrefix}${escHtml(displayName)}`;
+          const label = subtitledLabel(item, numPrefix, escHtml(displayName));
           const nameHtml = (isInboxItem(state.fileTree, item) && inboxNameHtml(state, item, label))
             || (isArchiveItem(state.fileTree, item) && inboxNameHtml(state, item, label, false))
             || `<span class="tree-item-name">${label}</span>`;
           row.innerHTML = `${icon}${googleLinkBadgeHtml(item, state)}${nameHtml}${trailing}`;
+          fillSubtitle(state, row, item); // a Doc's subtitle (files-panel-subtitle.js)
           // A folder, project or Inbox: the expanded-view button, left of
           // its menu (expanded-view.js), shown on hover like the menu.
           if (canExpandView(item, inTrash)) {

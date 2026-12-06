@@ -62,7 +62,9 @@ export function handleRename(nodeId, triggerEl, state, refreshAfter) {
   // An Inbox row stacks the filename over its last-edit line, both
   // inside `.tree-item-name` — rename the name span, not the stack, or
   // the input opens pre-filled with "Notes3 days ago".
-  const nameEl = li.querySelector(".tree-item-inbox-name") || li.querySelector(".tree-item-name");
+  // A Doc's filename has a span of its own (`.tree-item-title`), apart
+  // from its number and its subtitle (files-panel-subtitle.js).
+  const nameEl = li.querySelector(":scope > .sl-item-content .tree-item-title") || li.querySelector(".tree-item-inbox-name") || li.querySelector(".tree-item-name");
   if (!nameEl) return;
   const rowEl = li.querySelector(".tree-item-row");
   if (rowEl) rowEl.classList.add("renaming");
