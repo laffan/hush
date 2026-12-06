@@ -1,0 +1,407 @@
+/**
+ * Book view's reader — the book on screen: its documents, the spread,
+ * turning pages, and keeping the pages true while you write in them.
+ *
+ * **Geometry.** The stage keeps a generous outer margin; inside it the
+ * spread is as large as fits at a page's proportions (about 5 : 7). Two
+ * pages when the stage is wider than tall, one when it stands upright
+ * (an iPad held portrait). The page's inner margin is the book's style.
+ * A page's text box is what book-flow.js lays the text into.
+ *
+ * **Where the reader is** is a chapter and the page on the left. It is
+ * kept, and handed out (`onPlace`), as a document and character offset
+ * at the top of that page, so a change of type size, margins or window
+ * finds the same words.
+ *
+ * **Writing.** Every change re-reads the pages from the one on the left
+ * (pages before it can't have moved) and redraws the spread in place,
+ * once per frame however fast the typing. Then the caret is followed: if
+ * it now sits on the other page, that page's editor takes the keyboard;
+ * if it has run off the spread, the book turns to it. ↑ on a document's
+ * first line and ↓ on its last go on into its neighbour.
+ */
+import { bookChapters, bookSegments, wordCount } from "./book-model.js";
+import { createSegmentDoc, readSegmentText } from "./book-segment.js";
+import { createFlow } from "./book-flow.js";
+import { createSpread } from "./book-spread.js";
+import { createTurner } from "./book-turn.js";
+import { createSlider } from "./book-slider.js";
+import { fontFallbacks } from "../theme-colors.js";
+
+const PAGE_RATIO = 0.7; // width : height
+
+/**
+ * `els`: `{ root, stage, spread, measure, slider }`. `opts`: `{ project,
+ * style, onPlace({ fileId, offset }) }`.
+ */
+export function createReader(appState, els, opts) {
+  let project = opts.project;
+  let style = opts.style;
+  let chapters = [];
+  let segs = []; // segment docs, reading order
+  const docs = new Map(); // fileId → segment doc
+  let per = 2; // pages on screen
+  let at = { ci: 0, p: 0 };
+  let destroyed = false;
+  let mute = false;
+
+  const flow = createFlow(appState, els.measure);
+  const spread = createSpread(els.spread);
+  const turner = createTurner(els.stage);
+  const slider = createSlider(els.slider, { onJump: (i, frac) => jump(i, frac) });
+
+  const hooks = {
+    onChange: (sd, changes) => {
+      if (mute) return;
+      reflowAt = Math.min(reflowAt, flow.mapEdit(sd.seg.chapter, sd, changes));
+      needReflow = true;
+      kick();
+    },
+    onCaret: (sd, view) => { caret = { sd, view, force: false }; kick(); },
+    onEdge: (sd, dir) => edge(sd, dir),
+  };
+
+  // ── Documents ────────────────────────────────────────────────────
+
+  /** Read the project's chapters and make (or keep) a document for each
+   *  segment. Returns whether anything that lays out pages changed. */
+  async function build(proj) {
+    project = proj;
+    const next = bookChapters(proj);
+    const flat = bookSegments(next);
+    const keep = new Map();
+    const out = [];
+    let changed = flat.length !== segs.length;
+    for (const s of flat) {
+      let sd = docs.get(s.fileId);
+      if (sd) {
+        if (sd.setSeg(s)) changed = true;
+      } else {
+        const text = await readSegmentText(appState, s.fileId);
+        if (destroyed) return false;
+        sd = createSegmentDoc(appState, { ...s }, text, style, hooks);
+        changed = true;
+      }
+      keep.set(s.fileId, sd);
+      if (segs[out.length] !== sd) changed = true;
+      out.push(sd);
+    }
+    for (const [id, sd] of docs) {
+      if (keep.has(id)) continue;
+      await sd.save();
+      await flow.queue(() => flow.dropMeasure(sd));
+      sd.destroy();
+    }
+    docs.clear();
+    for (const [k, v] of keep) docs.set(k, v);
+    chapters = next;
+    segs = out;
+    chapters.forEach((c, ci) => flow.setChapter(ci, segs.filter((sd) => sd.seg.chapter === ci)));
+    slider.setSegments(segs.map((sd) => ({ name: sd.seg.name, kind: sd.seg.kind, words: wordCount(sd.text()) })));
+    return changed;
+  }
+
+  // ── Geometry and type ────────────────────────────────────────────
+
+  function applyType() {
+    const r = els.root.style;
+    r.setProperty("--font-family", fontFallbacks[style.font] || `'${style.font}', Georgia, serif`);
+    r.setProperty("--font-size", style.fontSize + "px");
+    r.setProperty("--line-height", String(style.lineHeight));
+  }
+
+  /** Size the spread to the stage. Returns whether the text box (or the
+   *  number of pages) changed — every page must then be read again. */
+  function geometry() {
+    const r = els.stage.getBoundingClientRect();
+    if (r.width < 120 || r.height < 120) return false;
+    const outer = Math.round(Math.max(20, Math.min(64, Math.min(r.width, r.height) * 0.06)));
+    const aw = r.width - 2 * outer;
+    const ah = r.height - 2 * outer;
+    const n = aw / ah < 1.05 ? 1 : 2;
+    const pw = Math.floor(Math.min(aw / n, ah * PAGE_RATIO));
+    const ph = Math.floor(Math.min(ah, pw / 0.6));
+    const m = Math.round(Math.min(style.margin, pw * 0.2, ph * 0.15));
+    const s = els.spread.style;
+    s.width = pw * n + "px";
+    s.height = ph + "px";
+    s.left = Math.round((r.width - pw * n) / 2) + "px";
+    s.top = Math.round((r.height - ph) / 2) + "px";
+    // On the stage, not the spread: the page turn's copies of the pages
+    // live beside the spread and need them too.
+    const st = els.stage.style;
+    st.setProperty("--bk-page-w", pw + "px");
+    st.setProperty("--bk-page-h", ph + "px");
+    st.setProperty("--bk-margin", m + "px");
+    els.stage.classList.toggle("bk-single", n === 1);
+    const changedN = n !== per;
+    per = n;
+    const changed = flow.setGeometry(pw - 2 * m, ph - 2 * m, style.fontSize * style.lineHeight);
+    if (changedN && !changed) flow.invalidate();
+    return changed || changedN;
+  }
+
+  // ── Showing a spread ─────────────────────────────────────────────
+
+  let navChain = Promise.resolve();
+  let navDepth = 0;
+  /** Run `fn` after every navigation before it. */
+  function navigate(fn) {
+    const run = navChain.then(fn, fn);
+    navChain = run.catch((e) => console.warn("Book view:", e));
+    return run;
+  }
+
+  function placeOf(ci, p) {
+    const c = flow.chapter(ci);
+    const st = c?.pages[p]?.start;
+    const sd = st ? c.segs[st.si] : c?.segs[0] || segs[0];
+    return sd ? { sd, fileId: sd.seg.fileId, offset: st && c.segs[st.si] === sd ? st.pos : 0 } : null;
+  }
+
+  /** Show chapter `ci` from page `p` (on the left). */
+  async function show(ci, p) {
+    if (destroyed || !chapters[ci]) return;
+    let pages = await flow.ensure(ci, p + per + 1);
+    if (!pages.length) return;
+    if (p >= pages.length) p = Math.floor((pages.length - 1) / per) * per;
+    p = Math.floor(p / per) * per;
+    const leaving = at.ci !== ci;
+    at = { ci, p };
+    const title = chapters[ci].title;
+    const meta = per === 2
+      ? [{ head: project.name || "", opening: p === 0 }, { head: title, opening: false }]
+      : [{ head: p % 2 ? title : project.name || "", opening: p === 0 }, {}];
+    const typing = spread.focused()?.sd || null;
+    await spread.render(pages[p] || null, per === 2 ? pages[p + 1] || null : null, meta);
+    // A rebuilt spread drops the editor being written in: give the
+    // keyboard back to whichever editor now shows its caret.
+    if (typing && !spread.focused()) {
+      const sel = typing.state.selection.main;
+      spread.slotAt(typing, sel.head, sel.assoc || 1)?.view.focus();
+    }
+    if (leaving) {
+      // Measuring views are only kept for the chapter on screen.
+      const mine = new Set(flow.chapter(ci)?.segs || []);
+      void flow.queue(() => { for (const sd of segs) if (!mine.has(sd)) flow.dropMeasure(sd); });
+    }
+    const place = placeOf(ci, p);
+    if (place) {
+      slider.setPosition(segs.indexOf(place.sd), place.offset / Math.max(1, place.sd.length));
+      opts.onPlace?.({ fileId: place.fileId, offset: place.offset });
+    }
+  }
+
+  /** Turn (or, with `dir` 0, just go) to chapter `ci`, page `p`. */
+  function go(ci, p, dir) {
+    if (!dir) return show(ci, p);
+    return turner.turn(dir, () => spread.pageEls(), () => show(ci, p));
+  }
+
+  /** The spread that holds document `sd` at offset `pos`. */
+  async function spreadOf(sd, pos) {
+    const ci = sd.seg.chapter;
+    const si = flow.chapter(ci)?.segs.indexOf(sd) ?? -1;
+    if (si < 0) return null;
+    const page = await flow.pageOfPos(ci, si, Math.min(pos, sd.length));
+    return { ci, p: Math.floor(page / per) * per };
+  }
+
+  const dirTo = (t) => (t.ci > at.ci || (t.ci === at.ci && t.p > at.p) ? 1 : t.ci === at.ci && t.p === at.p ? 0 : -1);
+
+  /** Open at a document and offset (a stored place; a slider jump). */
+  function goToPlace(fileId, offset, animate = false) {
+    return navigate(async () => {
+      const sd = docs.get(fileId) || segs[0];
+      if (!sd) return;
+      const t = await spreadOf(sd, fileId === sd.seg.fileId ? offset || 0 : 0);
+      if (t) await go(t.ci, t.p, animate ? dirTo(t) : 0);
+    });
+  }
+
+  function jump(i, frac) {
+    const sd = segs[i];
+    if (sd) void goToPlace(sd.seg.fileId, Math.round(frac * sd.length), true);
+  }
+
+  /** The next spread (`dir` 1) or the one before (-1), across chapters. */
+  function turn(dir) {
+    // Held keys don't queue up turns: one waiting is enough.
+    if (navDepth > 1) { turner.finish(); return Promise.resolve(); }
+    navDepth++;
+    return navigate(async () => {
+      try {
+        const { ci, p } = at;
+        if (dir > 0) {
+          const pages = await flow.ensure(ci, p + 2 * per);
+          if (pages[p + per]) await go(ci, p + per, 1);
+          else if (ci + 1 < chapters.length) await go(ci + 1, 0, 1);
+        } else if (p - per >= 0) {
+          await go(ci, p - per, -1);
+        } else if (ci > 0) {
+          const pages = await flow.ensureAll(ci - 1);
+          await go(ci - 1, Math.floor((pages.length - 1) / per) * per, -1);
+        }
+      } finally { navDepth--; }
+    });
+  }
+
+  // ── Writing ──────────────────────────────────────────────────────
+
+  let needReflow = false;
+  let reflowAt = Infinity; // the first page an edit since the last re-read touched
+  let caret = null;
+  let running = false;
+  let again = false;
+
+  /** Re-read the pages and follow the caret, once per frame. */
+  function kick() {
+    if (running) { again = true; return; }
+    running = true;
+    requestAnimationFrame(async () => {
+      try {
+        do {
+          again = false;
+          if (needReflow) {
+            needReflow = false;
+            const from = reflowAt;
+            reflowAt = Infinity;
+            await navigate(async () => {
+              const { ci, p } = at;
+              const q = Math.max(0, Math.min(from, p));
+              await flow.reflowFrom(ci, q, p - q + per + 1);
+              await show(ci, p);
+            });
+          }
+          if (caret) {
+            const c = caret;
+            caret = null;
+            await follow(c.sd, c.view, c.force);
+          }
+        } while (again && !destroyed);
+      } catch (e) {
+        console.warn("Book view:", e);
+      } finally { running = false; }
+    });
+  }
+
+  /** Keep the caret of `sd` on screen and in the editor that shows it. */
+  async function follow(sd, view, force) {
+    if (destroyed || (!force && !view?.hasFocus)) return;
+    const sel = sd.state.selection.main;
+    const slot = spread.slotAt(sd, sel.head, sel.assoc || 1);
+    if (slot) {
+      if (slot.view !== view || force) slot.view.focus();
+      return;
+    }
+    await navigate(async () => {
+      const t = await spreadOf(sd, sel.head);
+      if (!t) return;
+      await go(t.ci, t.p, dirTo(t));
+      spread.slotAt(sd, sd.state.selection.main.head, sel.assoc || 1)?.view.focus();
+    });
+  }
+
+  function edge(sd, dir) {
+    const t = segs[segs.indexOf(sd) + dir];
+    if (!t) return;
+    t.dispatch({ selection: { anchor: dir > 0 ? 0 : t.length } });
+    caret = { sd: t, view: null, force: true };
+    kick();
+  }
+
+  /** Turn a spread with the keyboard while writing: the caret goes to
+   *  the top of the new left-hand page. */
+  async function turnWithCaret(dir) {
+    await turn(dir);
+    const s = spread.slots[0];
+    if (!s) return;
+    s.sd.dispatch({ selection: { anchor: Math.min(s.slice.pos0, s.sd.length) } });
+    s.view.focus();
+  }
+
+  // ── Outside changes ──────────────────────────────────────────────
+
+  /** Same place, pages read again (after a change of size or type). */
+  async function reread() {
+    const place = placeOf(at.ci, at.p);
+    flow.invalidate();
+    if (place) await goToPlace(place.fileId, place.offset);
+  }
+
+  return {
+    /** Load the book and open it at `place` (`{ fileId, offset }`). */
+    async open(place) {
+      applyType();
+      await build(project);
+      try { await document.fonts?.ready; } catch { /* no font loading API */ }
+      geometry();
+      if (!segs.length) return;
+      await goToPlace(place?.fileId || segs[0].seg.fileId, place?.offset || 0);
+    },
+
+    /** The project changed (files-changed): rebuild what moved, and take
+     *  text written elsewhere into documents with nothing unsaved. */
+    async refresh(proj, { disk = false } = {}) {
+      const place = placeOf(at.ci, at.p);
+      let changed = await build(proj);
+      const texts = new Map();
+      for (const sd of segs) {
+        if (sd.dirty) continue;
+        const f = (appState.files || []).find((x) => x.id === sd.seg.fileId);
+        const text = disk ? await readSegmentText(appState, sd.seg.fileId, true) : f?.content;
+        if (typeof text === "string" && text !== sd.text()) texts.set(sd, text);
+      }
+      mute = true;
+      try {
+        for (const [sd, text] of texts) { sd.setFromDisk(text); changed = true; }
+      } finally { mute = false; }
+      if (!changed || destroyed) return;
+      flow.invalidate();
+      const anchor = place && docs.get(place.fileId) ? place : { fileId: segs[0]?.seg.fileId, offset: 0 };
+      if (anchor.fileId) await goToPlace(anchor.fileId, anchor.offset);
+    },
+
+    async restyle(next) {
+      style = next;
+      applyType();
+      for (const sd of segs) sd.restyle(style);
+      try { await document.fonts?.ready; } catch { /* no font loading API */ }
+      const place = placeOf(at.ci, at.p);
+      if (!geometry()) flow.invalidate();
+      if (place) await goToPlace(place.fileId, place.offset);
+    },
+
+    /** The stage changed size (window, docked panes). */
+    async relayout() {
+      const place = placeOf(at.ci, at.p);
+      if (geometry() && place) await goToPlace(place.fileId, place.offset);
+    },
+
+    /** The desk's colours changed. */
+    recolor() { for (const sd of segs) sd.restyle(style); },
+
+    reread,
+    next: () => turn(1),
+    prev: () => turn(-1),
+    turnWithCaret,
+    hasFocus: () => !!spread.focused(),
+    blur: () => spread.blur(),
+    place: () => { const pl = placeOf(at.ci, at.p); return pl ? { fileId: pl.fileId, offset: pl.offset } : null; },
+    get empty() { return !segs.length; },
+
+    /** Write every unsaved document now. */
+    flush: () => Promise.all(segs.map((sd) => sd.save())),
+
+    async destroy() {
+      destroyed = true;
+      turner.finish();
+      await Promise.all(segs.map((sd) => sd.save()));
+      spread.destroy();
+      flow.destroy();
+      for (const sd of segs) sd.destroy();
+      segs = [];
+      docs.clear();
+    },
+  };
+}

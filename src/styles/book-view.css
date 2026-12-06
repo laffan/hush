@@ -1,0 +1,487 @@
+/* ===== Book view (src/book/) =====
+   A takeover like the Project Overview's (project-overview.css), with
+   two differences: the files panel slides over it rather than pushing it
+   aside (no inset rule here), and docked panes keep their edge. */
+
+.book-view {
+  --bk-paper: var(--theme-bg, var(--bg));
+  --bk-desk: color-mix(in srgb, var(--theme-bg, var(--bg)) 90%, var(--fg) 10%);
+  --bk-ink-soft: color-mix(in srgb, var(--fg) 45%, transparent);
+  position: absolute;
+  top: var(--pane-dock-top-edge, 0px);
+  left: var(--pane-dock-left-edge, 0px);
+  right: var(--pane-dock-right-width, 0px);
+  bottom: var(--pane-dock-bottom-height, 0px);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bk-desk);
+  color: var(--fg);
+}
+
+body.book-view-active #editor-container,
+body.book-view-active #editor-empty-state,
+body.book-view-active #notebook-container,
+body.book-view-active #pdf-container,
+body.book-view-active #stack-container,
+body.book-view-active #right-panel-overlay,
+body.book-view-active .right-panel-trigger,
+body.book-view-active .side-panel-resize,
+body.book-view-active .word-count-display,
+body.book-view-active .ratchet-timer,
+body.book-view-active .todo-editor-btn,
+/* Pinned panes from what the book replaced (see project-overview.css on
+   why panes are hidden one by one). */
+body.book-view-active #pane-container > .floating-pane.bk-away {
+  visibility: hidden;
+}
+body.book-view-active #drag-region {
+  display: none;
+}
+
+/* ── Header ─────────────────────────────────────────────────────── */
+
+.bk-head {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  font-family: var(--ui-font-family);
+}
+.bk-head-title {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bk-ink-soft);
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-head-tools {
+  position: absolute;
+  right: 14px;
+  top: 8px;
+  display: flex;
+  gap: 4px;
+}
+.bk-tool {
+  width: 30px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bk-ink-soft);
+  font-family: Georgia, serif;
+  font-size: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.bk-tool:hover,
+.bk-tool[aria-expanded="true"] {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.bk-tool svg { width: 14px; height: 14px; }
+
+/* ── Stage and spread ───────────────────────────────────────────── */
+
+.bk-stage {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+.bk-spread {
+  position: absolute;
+  display: flex;
+  border-radius: 3px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 12px 40px -12px rgba(0, 0, 0, 0.28);
+}
+.bk-page {
+  position: relative;
+  flex: none;
+  width: var(--bk-page-w);
+  height: var(--bk-page-h);
+  background: var(--bk-paper);
+  overflow: hidden;
+}
+.bk-page-left { border-radius: 3px 0 0 3px; }
+.bk-page-right { border-radius: 0 3px 3px 0; }
+.bk-single .bk-page-left { border-radius: 3px; }
+.bk-single .bk-page-right { display: none; }
+/* The spine: a soft fold where the pages meet. */
+.bk-page::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7%;
+  pointer-events: none;
+}
+.bk-page-left::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.09), rgba(0, 0, 0, 0.02) 40%, transparent);
+}
+.bk-page-right::after {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.11), rgba(0, 0, 0, 0.02) 40%, transparent);
+}
+.bk-single .bk-page::after { display: none; }
+
+.bk-running-head {
+  position: absolute;
+  left: var(--bk-margin);
+  right: var(--bk-margin);
+  top: calc(var(--bk-margin) * 0.42);
+  font-family: var(--font-family);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--bk-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.bk-page-text {
+  position: absolute;
+  top: var(--bk-margin);
+  left: var(--bk-margin);
+  right: var(--bk-margin);
+  bottom: var(--bk-margin);
+}
+.bk-slice {
+  position: relative;
+  overflow: hidden;
+}
+.bk-slice .cm-editor,
+.bk-measure-slice .cm-editor { height: 100%; }
+.bk-slice .cm-editor.cm-focused { outline: none; }
+.bk-slice .cm-scroller,
+.bk-measure-slice .cm-scroller {
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+/* The pages and the measuring views must set text identically. */
+.bk-text .cm-content { padding: 0 !important; }
+.bk-text .cm-line {
+  padding: 0 !important;
+  font-family: var(--font-family) !important;
+  line-height: var(--line-height);
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* Invisible, on screen (CodeMirror draws only what is in view), behind
+   everything. */
+.bk-measure {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+}
+.bk-measure-slice {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* ── Titles ─────────────────────────────────────────────────────── */
+/* Padding, not margin: CodeMirror measures a line's box, and margins
+   fall outside it. */
+
+.bk-title { font-family: var(--font-family); }
+.bk-text .bk-title-chapter {
+  padding: calc(var(--font-size) * 4) 0 calc(var(--font-size) * 1.8) !important;
+  text-align: center;
+  font-size: 1.6em;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.25 !important;
+}
+.bk-text .bk-title-section {
+  padding: calc(var(--font-size) * 1.4) 0 calc(var(--font-size) * 0.5) !important;
+  font-size: 1.12em;
+  font-style: italic;
+  line-height: 1.3 !important;
+}
+.bk-text .bk-title-group {
+  padding: calc(var(--font-size) * 2.2) 0 calc(var(--font-size) * 0.4);
+  text-align: center;
+  font-size: 0.78em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bk-ink-soft);
+}
+
+/* ── Page turn (book-turn.js) ───────────────────────────────────── */
+
+.bk-turn-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.bk-still { box-shadow: none; }
+.bk-leaf {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+.bk-leaf-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--bk-paper);
+}
+.bk-leaf-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.35), transparent 60%);
+  pointer-events: none;
+}
+
+/* ── Slider (book-slider.js) ────────────────────────────────────── */
+
+.bk-foot {
+  flex: none;
+  height: 46px;
+  position: relative;
+}
+.bk-slider-track {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 18px;
+  height: 12px;
+  cursor: pointer;
+}
+.bk-slider-track::before,
+.bk-slider-fill {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5.5px;
+  height: 1px;
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.bk-slider-fill {
+  right: auto;
+  background: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.bk-slider-dot {
+  position: absolute;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 35%, var(--bk-desk));
+  cursor: pointer;
+}
+.bk-slider-dot-chapter {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+}
+.bk-slider-dot.is-current { background: var(--fg); }
+/* A bigger target than the dot itself, for a finger. */
+.bk-slider-dot::before {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+.bk-slider-label {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--bk-paper);
+  color: var(--fg);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  font-family: var(--ui-font-family);
+  font-size: 11.5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.bk-slider-dot:hover .bk-slider-label,
+.bk-slider-dot:focus-visible .bk-slider-label { opacity: 1; }
+.bk-slider-thumb {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--fg);
+  pointer-events: none;
+  transition: left 200ms ease;
+}
+
+/* ── Style popover (book-style-panel.js) ────────────────────────── */
+
+.bk-style-pop {
+  position: absolute;
+  top: 36px;
+  right: 0;
+  width: 250px;
+  padding: 12px;
+  z-index: 30;
+  border-radius: 10px;
+  background: var(--bk-paper);
+  border: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-family: var(--ui-font-family);
+  font-size: 12px;
+}
+.bk-style-pop.hidden { display: none; }
+.bk-style-fonts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.bk-style-font {
+  padding: 7px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  cursor: pointer;
+}
+.bk-style-font.is-active { border-color: var(--fg); }
+.bk-style-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 58px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.bk-style-value { text-align: right; color: var(--bk-ink-soft); }
+.bk-style-reset {
+  margin-top: 8px;
+  border: none;
+  background: transparent;
+  color: var(--bk-ink-soft);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+/* ── Supporting material (book-supporting.js) ───────────────────── */
+
+.bk-support-tab {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 22px;
+  height: 56px;
+  margin-top: -28px;
+  z-index: 15;
+  border: none;
+  border-radius: 8px 0 0 8px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--bk-ink-soft);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.bk-support-tab:hover { color: var(--fg); }
+.bk-support-tab.hidden,
+.bk-support-tab.is-open { display: none; }
+.bk-support-tab svg { width: 14px; height: 14px; }
+.bk-support {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 80%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--bk-paper);
+  border-left: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.12);
+  transform: translateX(105%);
+  transition: transform 220ms ease;
+  font-family: var(--ui-font-family);
+}
+.bk-support.open { transform: none; }
+.bk-support-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 8px 16px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-ink-soft);
+}
+.bk-support-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.bk-support-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 16px;
+}
+.bk-support-item {
+  padding: 8px;
+  border-radius: 8px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bk-support-item:hover,
+.bk-support-item:focus-visible { background: color-mix(in srgb, var(--fg) 6%, transparent); outline: none; }
+.bk-support-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.bk-support-name svg { width: 15px; height: 15px; flex: none; opacity: 0.7; }
+.bk-support-preview { margin-top: 6px; }
+
+/* ── Empty ──────────────────────────────────────────────────────── */
+
+.bk-empty-note {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  font-family: var(--ui-font-family);
+  color: var(--bk-ink-soft);
+}
+.book-view.bk-empty .bk-empty-note { display: grid; }
+.book-view.bk-empty .bk-spread,
+.book-view.bk-empty .bk-foot { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-support,
+  .bk-slider-thumb { transition: none; }
+}
