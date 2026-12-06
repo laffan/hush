@@ -22,6 +22,7 @@ import { initCmdButton } from "./cmd-button.js";
 import { initCmdHeldSliders } from "./cmd-held-sliders.js";
 import { applyActiveStyle, applyFocusModeOpacity, syncWindowStyle, handleOAuthCode } from "./style-application.js";
 import { installWindowShortcuts, installActivationFocus } from "./window-shortcuts.js";
+import { installInlineTextCommands } from "./editor/textarea-commands.js";
 import { installTripleTapTriggers } from "./triple-tap-triggers.js";
 import { setTooltipsEnabled } from "./tooltips.js";
 import { installBackgroundFlush } from "./state/background-flush.js";
@@ -158,6 +159,7 @@ async function init() {
   // Window-level keyboard shortcut fallback (for when focus is outside editor)
   const windowCommands = buildEditorCommands();
   installWindowShortcuts(state, windowCommands);
+  installInlineTextCommands(state);
   // From anywhere: triple-tap Shift opens Courier, Option runs Write Now,
   // Command toggles Edge Lights.
   installTripleTapTriggers(state);

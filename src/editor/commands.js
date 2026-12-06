@@ -39,7 +39,7 @@ import { changeTextSize } from "./text-size.js";
 import { openZoteroModal } from "../zotero.js";
 import { openShuffleEditor } from "./shuffle-editor.js";
 import { toggleWordCount } from "./plugins/word-count.js";
-import { getActiveModeContext, toggleModeOnContext } from "../state/mode-context.js";
+import { getActiveModeContext, toggleModeOnContext, hasActiveDocSurface } from "../state/mode-context.js";
 import { setInstanceHighlightsEffect, findAllOccurrences } from "./select-instance-highlight.js";
 import { makeCardCommand, copyCardCommand } from "../cards/card-commands.js";
 
@@ -188,6 +188,11 @@ export function buildEditorCommands() {
     shortcutToggleFocus: (state, view) => {
       // Already inside Selection Focus — the same shortcut exits.
       if (state.selectionFocus) { state.toggleSelectionFocus(); return true; }
+      // On a notebook with no Doc pane in play, the main editor is only
+      // hidden behind the canvas: a selection left in it must not open
+      // Selection Focus over the notebook. Focus mode is the app's, and
+      // a notebook's text box reads it (notebook/ui/text-focus-mode.ts).
+      if (state.currentNotebookFileId && !hasActiveDocSurface(state)) { state.toggleFocus(); return true; }
       // Non-empty selection in the active editor surface → enter
       // Selection Focus instead of regular per-context Focus mode.
       const captured = captureSelectionFocusPayload(state, view);

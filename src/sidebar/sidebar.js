@@ -196,7 +196,11 @@ export function createSidebar(state) {
     }
   }
   document.addEventListener("keydown", (e) => {
-    if (document.body.classList.contains("notebook-mode")) return;
+    // Under focus mode, typing in a notebook text box fades the sidebar
+    // as typing in a Doc does; otherwise the canvas is left alone.
+    if (document.body.classList.contains("notebook-mode")
+      && !(document.body.classList.contains("focus-mode-active")
+        && e.target?.classList?.contains("inline-text-editor"))) return;
     if (e.key === "Shift" || e.key === "Control" || e.key === "Meta" ||
         e.key === "Alt" || e.key === "Escape") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;

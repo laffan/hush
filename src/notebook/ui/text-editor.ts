@@ -1,6 +1,7 @@
 import type { DrawingState } from "../state";
 import { FONT_FAMILY, LINE_HEIGHT_RATIO } from "../types";
 import { canvasToScreen } from "../utils";
+import { attachTextFocusMode } from "./text-focus-mode";
 import { h } from "./dom-helpers";
 
 /**
@@ -53,6 +54,8 @@ export function createTextEditor(state: DrawingState): HTMLElement {
     whiteSpace: "pre", wordBreak: "keep-all", pointerEvents: "auto", display: "none",
   });
   container.appendChild(textarea);
+  // Focus mode (⌘S): sentence dimming and the typing veil (text-focus-mode.ts).
+  const focusMode = attachTextFocusMode(state, container, textarea);
 
   // When a caller (e.g. the Zotero search modal) wants to temporarily
   // steal focus without triggering the commit-on-blur flow, they flip
@@ -222,6 +225,15 @@ export function createTextEditor(state: DrawingState): HTMLElement {
       state.endEditingText();
       return;
     }
+    // The Docs editing shortcuts, by the user's own bindings
+    // (editor/textarea-commands.js). The flowchart's ⌘-arrows aren't
+    // among them, so they still reach the branch below.
+    const docsKey = (window as unknown as { __hushInlineTextKey?: (e: KeyboardEvent, t: HTMLTextAreaElement) => boolean }).__hushInlineTextKey;
+    if (docsKey && !e.isComposing && docsKey(e, textarea)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey) return;
 
@@ -255,9 +267,11 @@ export function createTextEditor(state: DrawingState): HTMLElement {
     }
 
     // Markdown formatting shortcuts — mirror the main editor's defaults
-    // so muscle memory works inside text shapes too.
+    // so muscle memory works inside text shapes too. ⌘B / ⌘I / ⌘= are a
+    // fallback for a host without the Docs bridge above.
     const key = e.key.toLowerCase();
     if (e.shiftKey) return;
+    if (docsKey && key !== "k") return;
     if (key === "b") { e.preventDefault(); applyTextareaWrap(textarea, state, "**"); return; }
     if (key === "i") { e.preventDefault(); applyTextareaWrap(textarea, state, "*"); return; }
     if (key === "=" || key === "+") { e.preventDefault(); applyTextareaWrap(textarea, state, "=="); return; }
@@ -325,6 +339,7 @@ export function createTextEditor(state: DrawingState): HTMLElement {
     }
     if (!state.editingText) {
       textarea.style.display = "none";
+      focusMode.sync();
       if (_activeNotebookTextEditor === handle) setActiveHandle(null);
       commitSuspended = false;
       // Tear down the autocomplete popups alongside the editor — leaving
@@ -403,6 +418,7 @@ export function createTextEditor(state: DrawingState): HTMLElement {
       textarea.style.width = (measureDiv.scrollWidth + 2) + "px";
     }
     textarea.style.height = measureDiv.scrollHeight + "px";
+    focusMode.sync(resolvedColor);
 
     // Focus now *and* after a beat. The immediate call is for iOS: a
     // focus() only raises the on-screen keyboard while the tap that asked

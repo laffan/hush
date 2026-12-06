@@ -142,6 +142,13 @@ export function installWindowShortcuts(state, windowCommands) {
           const handler = windowCommands.shortcutZenFocus;
           if (handler) { e.preventDefault(); handler(state, null); return; }
         }
+        // Focus mode — the text box dims to its sentence the way a Doc
+        // does (notebook/ui/text-focus-mode.ts).
+        const focus = state.settings.shortcutToggleFocus;
+        if (focus && matchesDomEvent(e, focus)) {
+          const handler = windowCommands.shortcutToggleFocus;
+          if (handler) { e.preventDefault(); handler(state, null); return; }
+        }
         // Find — the panel reads `window.getSelection()` as a fallback
         // so a textarea selection still seeds the search field.
         const find = state.settings.shortcutFind;
