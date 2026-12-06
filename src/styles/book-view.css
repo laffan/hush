@@ -39,6 +39,12 @@ body.book-view-active #pane-container > .floating-pane.bk-away {
 body.book-view-active #drag-region {
   display: none;
 }
+/* The files panel, closed, keeps only its grip arrow over the book: the
+   strip it sits on would show as a band of the desk's background. */
+body.book-view-active #panel-overlay.hidden,
+body.book-view-active #panel-overlay.hidden .sidebar-grip {
+  background: transparent;
+}
 
 /* ── Header ─────────────────────────────────────────────────────── */
 
@@ -390,70 +396,71 @@ body.book-view-active #drag-region {
 
 /* ── Supporting material (book-supporting.js) ───────────────────── */
 
-.bk-support-tab {
+/* A drawer like a notebook's shelf: the grip is always there; open, the
+   panel widens out of it. It starts below the header (the Aa and close
+   buttons stay clear) and stops short of the foot. */
+.bk-support {
+  --bk-grip: 24px;
   position: absolute;
+  top: 52px;
   right: 0;
-  top: 50%;
-  width: 22px;
-  height: 56px;
-  margin-top: -28px;
-  z-index: 15;
+  bottom: calc(20px + max(var(--ipad-safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  width: var(--bk-grip);
+  z-index: 20;
+  display: flex;
+  overflow: hidden;
+  border-radius: 12px 0 0 12px;
+  background: var(--theme-bg, var(--bg));
+  border: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
+  border-right: none;
+  font-family: var(--ui-font-family);
+  transition: width 0.2s, box-shadow 0.2s;
+}
+.bk-support.open {
+  width: min(300px, calc(100% - 40px));
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.12);
+}
+.bk-support.empty { display: none; }
+.bk-support-grip {
+  flex: none;
+  width: var(--bk-grip);
+  height: 100%;
   border: none;
-  border-radius: 8px 0 0 8px;
-  background: color-mix(in srgb, var(--fg) 7%, transparent);
-  color: var(--bk-ink-soft);
+  padding: 0;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.6;
+  font-size: 13px;
   cursor: pointer;
   display: grid;
   place-items: center;
 }
-.bk-support-tab:hover { color: var(--fg); }
-.bk-support-tab.hidden,
-.bk-support-tab.is-open { display: none; }
-.bk-support-tab svg { width: 14px; height: 14px; }
-.bk-support {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(320px, 80%);
-  z-index: 20;
-  display: flex;
+.bk-support-grip:hover { opacity: 1; }
+.bk-support-body {
+  flex: 1;
+  min-width: 0;
+  display: none;
   flex-direction: column;
-  background: var(--bk-paper);
-  border-left: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
-  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.12);
-  transform: translateX(105%);
-  transition: transform 220ms ease;
-  font-family: var(--ui-font-family);
 }
-.bk-support.open { transform: none; }
+.bk-support.open .bk-support-body { display: flex; }
 .bk-support-head {
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 12px 8px 16px;
+  padding: 16px 12px 8px 4px;
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--bk-ink-soft);
-}
-.bk-support-close {
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-size: 18px;
-  cursor: pointer;
+  white-space: nowrap;
 }
 .bk-support-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 8px 16px;
+  padding: 0 8px 16px 0;
 }
 .bk-support-item {
   padding: 8px;
   border-radius: 8px;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }

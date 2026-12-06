@@ -14,8 +14,9 @@
  *
  * Around the spread: the book's name across the top, with its style
  * ("Aa", book-style-panel.js) and a close button; the slider along the
- * foot (book-slider.js); the supporting material behind a tab on the
- * right edge (book-supporting.js), opening into panes of the book's own.
+ * foot (book-slider.js); the supporting material in a drawer on the
+ * right edge (book-supporting.js; the right-sidebar shortcut toggles
+ * it), opening into panes of the book's own.
  *
  * Turning: → ← ↑ ↓, Page Up / Down and Space when no page has the
  * keyboard; Page Up / Down while writing; a tap or click beside the
@@ -74,6 +75,8 @@ function wire() {
   // A desk switch puts the book away as it stands, open, for coming back.
   state.on("active-desk-changed", () => { if (bookId) void closeBookView({ keepOpen: true }); });
   state.on("desk-overview-restore", (deskId) => restoreForDesk(deskId || state.settings?.activeDeskId));
+  // The right-sidebar shortcut (main.js's toggle-overview-panel).
+  state.on("book-toggle-supporting", () => { if (supporting) supporting.setOpen(!supporting.isOpen()); });
   document.addEventListener("keydown", onKey, true);
 }
 
@@ -88,11 +91,13 @@ export function initBookView(appState) {
 function restoreForDesk(deskId) {
   if (!state || state.isSecondaryWindow || bookId) return;
   const pl = readBookPlace(state.settings, deskId);
-  if (pl?.open && bookProject(state, pl.projectId)) void openBookView(state, pl.projectId, { place: pl });
+  if (pl?.open && bookProject(state, pl.projectId)) void openBookView(state, pl.projectId, { place: pl, restore: true });
 }
 
 /** Open a project as a book. `opts.place` (`{ fileId, offset }`) opens it
- *  there; otherwise where this desk last left it. */
+ *  there; otherwise where this desk last left it. Opened by hand (not
+ *  `opts.restore`, a desk or a launch bringing it back), it closes the
+ *  files panel: the book wants the window. */
 export async function openBookView(appState, projectId, opts = {}) {
   state = appState;
   wire();
@@ -107,6 +112,8 @@ export async function openBookView(appState, projectId, opts = {}) {
   import("../pdf/pdf-shelf.js").then((m) => m.closePdfShelf()).catch(() => {});
   if (state.dirty) await state.saveCurrentFile();
   await state.clearActiveFile();
+
+  if (!opts.restore && !document.getElementById("panel-overlay")?.classList.contains("hidden")) state.emit("hide-panel");
 
   bookId = projectId;
   deskAtOpen = state.settings?.activeDeskId || null;

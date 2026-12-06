@@ -179,6 +179,10 @@ async function init() {
     // Project Overview takeover: there is no Overview panel of its own
     // to toggle, and the surface underneath is hidden — leave it alone.
     if (document.body.classList.contains("project-overview-active")) return;
+    // Book View: its supporting-material drawer. The book's own panes
+    // float over it, so the book keeps the shortcut even when one of
+    // them was last active.
+    if (document.body.classList.contains("book-view-active")) { state.emit("book-toggle-supporting"); return; }
     // A focused docked pane owns the shortcut: its own sidebar — the
     // Overview for a doc, the shelf for a notebook or a PDF.
     {
