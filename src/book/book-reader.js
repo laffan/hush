@@ -20,6 +20,7 @@
  * if it has run off the spread, the book turns to it. ↑ on a document's
  * first line and ↓ on its last go on into its neighbour.
  */
+import { textHits } from "./book-search.js";
 import { bookChapters, bookSegments, wordCount } from "./book-model.js";
 import { createSegmentDoc, readSegmentText } from "./book-segment.js";
 import { createFlow } from "./book-flow.js";
@@ -363,6 +364,28 @@ export function createReader(appState, els, opts) {
     kick();
   }
 
+  /** Select `from`–`to` of document `fileId` and turn to it. */
+  function reveal(fileId, from, to) {
+    const sd = docs.get(fileId);
+    if (!sd) return;
+    const len = sd.length;
+    sd.dispatch({ selection: { anchor: Math.min(from, len), head: Math.min(to, len) } });
+    caret = { sd, view: null, force: true };
+    kick();
+  }
+
+  /** The book's documents, in reading order, with their hits for
+   *  `terms` (book-search.js): `[{ fileId, name, hits }]`, only those
+   *  that match. */
+  function search(terms, limit = 5) {
+    const out = [];
+    for (const sd of segs) {
+      const { hits, total } = textHits(sd.text(), terms, limit);
+      if (hits.length) out.push({ fileId: sd.seg.fileId, name: sd.seg.name, hits, total });
+    }
+    return out;
+  }
+
   /** Turn a spread with the keyboard while writing: the caret goes to
    *  the top of the new left-hand page. */
   async function turnWithCaret(dir) {
@@ -435,6 +458,8 @@ export function createReader(appState, els, opts) {
     recolor() { for (const sd of segs) sd.restyle(style); },
 
     reread,
+    reveal,
+    search,
     next: () => turn(1),
     prev: () => turn(-1),
     turnWithCaret,

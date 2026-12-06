@@ -14,9 +14,9 @@
  *
  * Around the spread: the book's name across the top, with its style
  * ("Aa", book-style-panel.js) and a close button; the slider along the
- * foot (book-slider.js); the supporting material in a drawer on the
- * right edge (book-supporting.js; the right-sidebar shortcut toggles
- * it), opening into panes of the book's own.
+ * foot (book-slider.js); a tray on the right edge (book-supporting.js;
+ * the right-sidebar shortcut toggles it) with a search over the book and
+ * its supporting material, which opens into panes of the book's own.
  *
  * Turning: → ← ↑ ↓, Page Up / Down and Space when no page has the
  * keyboard; Page Up / Down while writing; a tap or click beside the
@@ -163,7 +163,11 @@ function buildHost(project) {
   host.querySelector(".bk-close").addEventListener("click", () => void closeBookView());
   stylePanel = createStylePanel(host.querySelector(".bk-style-btn"), { onChange: onStyle });
   stylePanel.setStyle(style);
-  supporting = createSupporting(host, state, { onOpen: openPane });
+  supporting = createSupporting(host, state, {
+    onOpen: openPane,
+    searchBook: (terms) => reader?.search(terms) || [],
+    onReveal: (fileId, from, to) => reader?.reveal(fileId, from, to),
+  });
   supporting.render(project);
   const stage = host.querySelector(".bk-stage");
   wireGestures(stage);
@@ -284,6 +288,12 @@ function onKey(e) {
   // The keyboard is elsewhere — a pane, the files panel, the palette.
   if (a && a !== document.body && !host?.contains(a)) return;
   const writing = reader.hasFocus();
+  // The tray's search field: Escape clears it (its own handler), then
+  // closes the tray.
+  if (a?.matches?.(".bk-support-search input")) {
+    if (e.key === "Escape" && !a.value) { stop(e); supporting?.setOpen(false); }
+    return;
+  }
   if (e.key === "Escape") {
     stop(e);
     if (stylePanel?.isOpen()) stylePanel.close();
@@ -310,6 +320,8 @@ function wireGestures(stage) {
   // A tap or click beside the pages turns them: right half on, left back.
   stage.addEventListener("click", (e) => {
     if (e.target !== stage || !reader) return;
+    // The press that closed the tray only closes it.
+    if (supporting?.justClosed()) return;
     const r = stage.getBoundingClientRect();
     void (e.clientX > r.left + r.width / 2 ? reader.next() : reader.prev());
   });

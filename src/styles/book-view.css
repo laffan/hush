@@ -331,15 +331,20 @@ body.book-view-active #panel-overlay.hidden .sidebar-grip {
 }
 .bk-slider-dot:hover .bk-slider-label,
 .bk-slider-dot:focus-visible .bk-slider-label { opacity: 1; }
+/* Where the reader is: a ring on the line, centred where a document's
+   dot sits, so at the start of a chapter or section it rings that dot. */
 .bk-slider-thumb {
   position: absolute;
-  top: 0;
-  width: 2px;
-  height: 12px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--fg);
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--fg);
+  border-radius: 50%;
+  background: transparent;
   pointer-events: none;
+  z-index: 1;
   transition: left 200ms ease;
 }
 
@@ -396,9 +401,10 @@ body.book-view-active #panel-overlay.hidden .sidebar-grip {
 
 /* ── Supporting material (book-supporting.js) ───────────────────── */
 
-/* A drawer like a notebook's shelf: the grip is always there; open, the
-   panel widens out of it. It starts below the header (the Aa and close
-   buttons stay clear) and stops short of the foot. */
+/* The tray. Closed, only the files panel's arrow shows on the edge;
+   open, a drawer like a notebook's shelf, the arrow its grip. It starts
+   below the header (the Aa and close buttons stay clear) and stops
+   short of the foot. */
 .bk-support {
   --bk-grip: 24px;
   position: absolute;
@@ -410,17 +416,18 @@ body.book-view-active #panel-overlay.hidden .sidebar-grip {
   display: flex;
   overflow: hidden;
   border-radius: 12px 0 0 12px;
-  background: var(--theme-bg, var(--bg));
-  border: 1px solid var(--panel-border, rgba(128, 128, 128, 0.3));
+  border: 1px solid transparent;
   border-right: none;
+  background: transparent;
   font-family: var(--ui-font-family);
-  transition: width 0.2s, box-shadow 0.2s;
+  transition: width 0.2s, background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 .bk-support.open {
   width: min(300px, calc(100% - 40px));
+  background: var(--theme-bg, var(--bg));
+  border-color: var(--panel-border, rgba(128, 128, 128, 0.3));
   box-shadow: -10px 0 30px rgba(0, 0, 0, 0.12);
 }
-.bk-support.empty { display: none; }
 .bk-support-grip {
   flex: none;
   width: var(--bk-grip);
@@ -429,34 +436,110 @@ body.book-view-active #panel-overlay.hidden .sidebar-grip {
   padding: 0;
   background: transparent;
   color: var(--fg);
-  opacity: 0.6;
-  font-size: 13px;
   cursor: pointer;
   display: grid;
   place-items: center;
 }
-.bk-support-grip:hover { opacity: 1; }
+/* As the files panel's: half strength, full on hover, and gone while
+   writing (body.typing-fade). */
+.bk-support-grip svg { opacity: 0.6; transition: opacity 1s ease; }
+.bk-support-grip:hover svg,
+.bk-support-grip:focus-visible svg { opacity: 1; transition-duration: 0.15s; }
+body.typing-fade .bk-support:not(.open) .bk-support-grip svg { opacity: 0; }
 .bk-support-body {
   flex: 1;
   min-width: 0;
   display: none;
   flex-direction: column;
+  padding-top: 16px;
 }
 .bk-support.open .bk-support-body { display: flex; }
-.bk-support-head {
+.bk-support-search {
   flex: none;
-  padding: 16px 12px 8px 4px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 10px 0;
+  padding: 0 8px;
+  height: 30px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
   color: var(--bk-ink-soft);
-  white-space: nowrap;
 }
+.bk-support-search svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.bk-support-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.bk-support-results[hidden],
+.bk-support-list[hidden] { display: none; }
+.bk-support-results,
 .bk-support-list {
   flex: 1;
   overflow-y: auto;
   padding: 0 8px 16px 0;
 }
+.bk-support-section {
+  padding: 10px 8px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bk-ink-soft);
+}
+.bk-support-hit {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.bk-support-hit:hover,
+.bk-support-hit:focus-visible { background: color-mix(in srgb, var(--fg) 6%, transparent); outline: none; }
+.bk-support-snippet {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+/* As the Desk Dashboard's search marks a match. */
+.bk-support-snippet mark {
+  background: rgba(255, 215, 0, 0.35);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.bk-support-where {
+  display: block;
+  font-size: 11px;
+  color: var(--bk-ink-soft);
+  margin-top: 2px;
+}
+.bk-support-more,
+.bk-support-note {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  color: var(--bk-ink-soft);
+}
+.bk-support-note { padding-top: 12px; }
 .bk-support-item {
   padding: 8px;
   border-radius: 8px;

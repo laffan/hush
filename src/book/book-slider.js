@@ -6,8 +6,9 @@
  * chapter takes up as much of the slider as it does of the book; a
  * chapter's dot is larger than a section's. Pointing at a dot names its
  * document; a click on one opens the book there. A click elsewhere on
- * the track goes to that far through the book. The thumb marks where the
- * reader is: the top of the left-hand page.
+ * the track goes to that far through the book. A ring marks where the
+ * reader is (the top of the left-hand page); at the start of a document
+ * it rings that document's dot.
  */
 import { escHtml } from "../sidebar/files-panel-shared.js";
 
