@@ -26,6 +26,7 @@ import { escHtml } from "./files-panel-shared.js";
 import { findNodeByFileId } from "../state/tree-helpers.js";
 import { getIcon } from "./files-panel-rows.js";
 import { docCaret, notebookThumb } from "./inbox-preview-store.js";
+import { hexToRgba } from "../editor/flag-highlight.js";
 
 const IS_TAURI = typeof window !== "undefined" && !!window.__TAURI_INTERNALS__;
 /** About what the preview's three lines hold, so the text that glows
@@ -82,14 +83,98 @@ export function docExcerpt(content, caret) {
   return { before, after, from, to };
 }
 
+/** Highlights as a Doc draws them (editor/flag-highlight.js): the same
+ *  match, the same yellow, a flag's own colour when it has one. */
+const HIGHLIGHT_RE = /==[^=]+==/g;
+const FLAG_RE = /^==([A-Za-z][A-Za-z0-9_-]{0,24})(?::[^=]*)?==$/;
+const HIGHLIGHT_BG = "rgba(255, 208, 0, 0.3)";
+
+function highlightBg(state, match) {
+  const flag = FLAG_RE.exec(match);
+  const hex = flag && (state.settings?.flagColors || {})[flag[1].toUpperCase()];
+  return hex ? hexToRgba(hex, 0.3) : HIGHLIGHT_BG;
+}
+
+/** The excerpt `content[from, to)` as HTML, run together on one line —
+ *  with its `==highlights==` drawn as highlights and their marks left
+ *  out. The highlights are found in the whole document, not in the
+ *  excerpt, so one the excerpt cuts into (its opening `==` before the
+ *  excerpt starts, or its closing one after it ends) is still drawn,
+ *  for the part that shows. */
+export function excerptHtml(state, content, from, to) {
+  const marks = [];
+  HIGHLIGHT_RE.lastIndex = 0;
+  for (let m; (m = HIGHLIGHT_RE.exec(content)) && m.index < to;) {
+    const end = m.index + m[0].length;
+    if (end > from) marks.push({ s: m.index, e: end, bg: highlightBg(state, m[0]) });
+  }
+  let html = "";
+  let open = null; // the bg of the <mark> open, if any
+  let lastSpace = true; // drops leading space and runs of it
+  let k = 0;
+  for (let i = from; i < to; i++) {
+    while (k < marks.length && marks[k].e <= i) k++;
+    const mk = marks[k] && i >= marks[k].s ? marks[k] : null;
+    if (mk && (i < mk.s + 2 || i >= mk.e - 2)) continue; // a highlight's own `==`
+    let ch = content[i];
+    if (/\s/.test(ch)) {
+      if (lastSpace) continue;
+      ch = " ";
+      lastSpace = true;
+    } else lastSpace = false;
+    const bg = mk ? mk.bg : null;
+    if (bg !== open) {
+      if (open) html += "</mark>";
+      if (bg) html += `<mark class="inbox-preview-hl" style="background-color: ${bg}">`;
+      open = bg;
+    }
+    html += escHtml(ch);
+  }
+  if (open) html += "</mark>";
+  return html.replace(/ (<\/mark>)?$/, "$1");
+}
+
+/** fileId → { modified, content } — a document's text read from disk for
+ *  its preview when the library listing holds no body for it (a file not
+ *  opened this session), re-read when the file changes. */
+const docCache = new Map();
+
+async function loadDocContent(fileId, modified) {
+  const hit = docCache.get(fileId);
+  if (hit && hit.modified === modified) return hit.content;
+  let content = null;
+  try {
+    if (IS_TAURI) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      content = (await invoke("load_file", { id: fileId }))?.content ?? null;
+    }
+  } catch { content = null; }
+  if (typeof content === "string") docCache.set(fileId, { modified, content });
+  return content;
+}
+
+function paintDoc(state, el, item, content) {
+  if (typeof content !== "string" || !content.trim()) return false;
+  const { before, after, from, to } = docExcerpt(content, docCaret(item.fileId));
+  if (!before.trim() && !after.trim()) return false;
+  el.innerHTML = `<div class="inbox-preview-text">${excerptHtml(state, content, from, to)}</div>`;
+  return true;
+}
+
 function docPreview(state, item) {
-  const content = (state.files || []).find((f) => f.id === item.fileId)?.content;
-  if (typeof content !== "string" || !content.trim()) return null;
-  const { before, after } = docExcerpt(content, docCaret(item.fileId));
-  if (!before.trim() && !after.trim()) return null;
+  const f = (state.files || []).find((x) => x.id === item.fileId);
   const el = document.createElement("div");
   el.className = "inbox-preview inbox-preview-doc";
-  el.innerHTML = `<div class="inbox-preview-text">${escHtml(before + after)}</div>`;
+  if (typeof f?.content === "string") return paintDoc(state, el, item, f.content) ? el : null;
+  // The listing has no body for it yet — the usual case for a document
+  // not opened since launch, which is why a card used to stay empty until
+  // the document had been opened. Read it, and fill the card in place.
+  const modified = f?.modified || 0;
+  const cached = docCache.get(item.fileId);
+  if (cached && cached.modified === modified) return paintDoc(state, el, item, cached.content) ? el : null;
+  void loadDocContent(item.fileId, modified).then((content) => {
+    if (!paintDoc(state, el, item, content)) el.remove();
+  });
   return el;
 }
 
