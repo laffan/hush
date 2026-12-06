@@ -1,7 +1,7 @@
 /**
  * The toolbar's bookmark button: the shared bookmark list (the one the
  * PDF viewer's toolbar opens — `ui/bookmark-ui.js`) over this canvas's
- * bookmarks, ending in Add Bookmark, which arms the stamp. See
+ * bookmarks, ending in Add Bookmark, which drops one mid-view. See
  * bookmarks.ts.
  */
 
@@ -13,7 +13,7 @@ import {
 } from "../../ui/bookmark-ui.js";
 import { publishNotebookBookmarks } from "../../links/bookmark-colors.js";
 import {
-  armBookmarkStamp, bookmarkLinkText, bookmarkStampKeyFor, deleteBookmark, focusBookmark, updateBookmark,
+  addBookmarkHere, bookmarkLinkText, bookmarkStampKeyFor, deleteBookmark, focusBookmark, updateBookmark,
 } from "../bookmarks";
 
 /** The list's key: one per canvas, so an open list rebuilds only for
@@ -43,7 +43,7 @@ export function openNotebookBookmarkList(state: DrawingState, anchor: Element): 
     }),
     onDelete: (bm) => deleteBookmark(state, bm.id),
     linkText: (bm) => bookmarkLinkText(state, bm),
-    onAdd: () => armBookmarkStamp(state),
+    onAdd: () => addBookmarkHere(state),
   });
 }
 

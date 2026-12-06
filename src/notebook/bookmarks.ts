@@ -1,9 +1,13 @@
 /**
  * Notebook bookmarks — named, coloured points on the canvas, one UI with
  * the PDF viewer's (the shared `ui/bookmark-ui.js`): the toolbar's
- * bookmark button opens the list, **Add Bookmark** at its foot arms the
- * stamp, and the next click on the canvas drops one there
- * (`placeBookmark`, via `tool: "bookmark"`). Each is drawn as a DOM
+ * bookmark button opens the list, and **Add Bookmark** at its foot drops
+ * one in the middle of the visible canvas at once, its name open for
+ * typing (`addBookmarkHere`) — drag the marker to put it elsewhere. (It
+ * used to arm a stamp for the next click on the canvas, which in
+ * practice left the click on Add Bookmark looking like it did nothing;
+ * the stamp, `tool: "bookmark"`, is still there for a caller that wants
+ * it.) Each is drawn as a DOM
  * marker — ribbon + label in the app's UI font — by
  * `ui/bookmark-layer.ts`: drag it to move it, click the ribbon for the
  * palette, click the label to rename it.
@@ -23,7 +27,7 @@
 
 import type { DrawingState } from "./state";
 import type { NotebookBookmark, Point } from "./types";
-import { canvasToScreen, generateId } from "./utils";
+import { canvasToScreen, generateId, screenToCanvas } from "./utils";
 import { DEFAULT_BOOKMARK_COLOR } from "./bookmark-model";
 import { notebookBookmarkLink } from "./bookmark-link";
 import { endBookmarkStamp, startBookmarkStamp } from "../ui/bookmark-ui.js";
@@ -60,6 +64,12 @@ export function armBookmarkStamp(state: DrawingState): void {
   startBookmarkStamp(bookmarkStampKeyFor(state), () => {
     if (state.tool === "bookmark") { state.tool = "select"; state.notify("tool"); }
   });
+}
+
+/** Add Bookmark: one in the middle of what is on screen (clear of the
+ *  sidebar, docks and shelf), named for typing. */
+export function addBookmarkHere(state: DrawingState): void {
+  placeBookmark(state, screenToCanvas(state.visibleScreenCenter(), state.camera));
 }
 
 /** The stamp landed: drop a bookmark at `at`, hand back to Select, and
