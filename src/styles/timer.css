@@ -731,17 +731,13 @@ body.zen-focus-active .timer-ring { display: flex; z-index: var(--z-over-zen); }
 .timer-ring.on-break .timer-ring-inner-track { stroke: rgba(255, 255, 255, 0.35); }
 .timer-ring.on-break .timer-ring-inner { stroke: #fff; }
 
-/* The last five minutes: the ring's line runs red to the finish. At the
-   finish it stays red — the whole circle now — with the ✓ showing in the
-   middle without a hover, until a click on it deletes the timer. */
-.timer-ring.final-minutes,
+/* The ring's own line never turns red: the final minute's inner ring is
+   the only red on it (a break's disc aside). At the finish the line is the
+   whole circle, in the text colour, with the ✓ showing in the middle
+   without a hover, until a click on it deletes the timer. */
 .timer-ring.finished { opacity: 1; }
-/* (a break in the last five minutes keeps its white-on-red disc) */
-.timer-ring.final-minutes:not(.on-break) .timer-ring-fill,
-.timer-ring.finished .timer-ring-fill { stroke: var(--timer-alarm-red); }
 .timer-ring.finished .timer-ring-label {
   opacity: 1;
-  color: var(--timer-alarm-red);
   font-weight: 700;
 }
 
@@ -754,14 +750,12 @@ body.zen-focus-active .timer-ring { display: flex; z-index: var(--z-over-zen); }
   50% { opacity: 0.08; }
 }
 
-/* An alarm's last ten minutes: the minutes to go turn red, in the box
-   and in the ring, where they show without a hover. */
+/* An alarm's last ten minutes: the minutes to go turn red in the box,
+   and show in the ring without a hover (in the text colour: the ring's
+   only red is the final minute's inner ring). */
 .sidebar-timer.alarm-soon .sidebar-timer-countdown { color: var(--timer-alarm-red); }
 .timer-ring.alarm-soon { opacity: 1; }
-.timer-ring.alarm-soon .timer-ring-label {
-  opacity: 1;
-  color: var(--timer-alarm-red);
-}
+.timer-ring.alarm-soon .timer-ring-label { opacity: 1; }
 
 /* ---- On a dark page: white bars ----
    On a dark or black page (`html.dark-surface`, set from the page's own

@@ -36,10 +36,12 @@
  *
  * In the final minute a thinner ring inside the first fills with that
  * minute's seconds, closing at the finish as the outer one does; the
- * middle shows no figure. The ring's line runs red through the last
- * five minutes; at the finish it blinks five times (when the finish is seen happening) and stays a
- * red ring with a ✓ in the middle, which is its Done: a click on it
- * deletes the timer rather than opening the sidebar.
+ * middle shows no figure. That inner ring is the only red the ring
+ * itself ever shows (a break's disc aside): its own line stays in the
+ * text colour to the end. At the finish it blinks five times (when the
+ * finish is seen happening) and holds, a full circle with a ✓ in the
+ * middle, which is its Done: a click on it deletes the timer rather than
+ * opening the sidebar.
  */
 
 import {
@@ -47,9 +49,7 @@ import {
 } from "./timer-store.js";
 import { installRingDrag } from "./timer-ring-drag.js";
 
-/** The ring's line turns red for a session's last five minutes. */
-const FINAL_MINUTES_MS = 5 * 60 * 1000;
-/** …and an inner ring fills with the seconds of the last one. */
+/** An inner ring fills, in red, with the seconds of the last minute. */
 const FINAL_MINUTE_MS = 60 * 1000;
 /** The finish blink — keep in step with `.timer-ring.finish-blink` in
  *  styles/timer.css. */
@@ -239,8 +239,6 @@ export function mountTimerBox(slot, state, panelOverlay) {
     els.bar.style.width = `${st.progress * 100}%`;
     els.ringFill.style.strokeDashoffset = String(100 - st.progress * 100);
     ring.classList.toggle("finished", st.finished);
-    // The last five minutes: the ring's line runs red to the finish.
-    ring.classList.toggle("final-minutes", !st.finished && st.remaining <= FINAL_MINUTES_MS);
     renderMarks(st.leadInMark != null ? [st.leadInMark, ...st.breakMarks] : st.breakMarks);
     // The break's own progress, filling the same way the session's does.
     // The bar is always laid out — only transparent between breaks — so
@@ -325,7 +323,7 @@ export function mountTimerBox(slot, state, panelOverlay) {
   }
 
   /** The finish, seen happen: the ring blinks FINISH_BLINKS times (the
-   *  `finish-blink` animation in timer.css) and then stays red until its
+   *  `finish-blink` animation in timer.css) and then holds until its
    *  ✓ deletes the timer. */
   function blinkRing() {
     if (!ring) return;

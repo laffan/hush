@@ -127,7 +127,8 @@ export function isInboxItem(tree, item) {
   return isInboxId(findParentOfNode(tree, item.id)?.id);
 }
 
-/** Put every Inbox's rows in last-edited order, newest first — the order
+/** Put every Inbox's rows in last-edited order, newest first (and every
+ *  other folder's in alphabetical order — `sortFolderAlpha`) — the order
  *  the "last edited" line under each name reads in. Keyed on the same
  *  library mtime that line shows; a folder or project goes by the
  *  newest file inside it. A file the listing has no mtime for yet was
@@ -150,15 +151,35 @@ export function sortInboxByEdited(state, nodes) {
   const visit = (list) => {
     for (const n of list || []) {
       if (!Array.isArray(n.children)) continue;
-      if (n.type === "desk") { visit(n.children); continue; }
-      if (!isInboxId(n.id)) continue;
-      const keys = new Map(n.children.map((c) => [c, isCardsHome(c) ? Infinity : keyOf(c)]));
-      // Array#sort is stable, so equal keys keep their tree order.
-      n.children.sort((a, b) => (isCardsHome(b) - isCardsHome(a)) || (keys.get(b) - keys.get(a)) || 0);
+      // The Archive keeps its month / year grouping, and the Trash its own
+      // order; nothing under either is re-sorted.
+      if (isArchiveId(n.id) || isTrashId(n.id)) continue;
+      if (isInboxId(n.id)) {
+        const keys = new Map(n.children.map((c) => [c, isCardsHome(c) ? Infinity : keyOf(c)]));
+        // Array#sort is stable, so equal keys keep their tree order.
+        n.children.sort((a, b) => (isCardsHome(b) - isCardsHome(a)) || (keys.get(b) - keys.get(a)) || 0);
+      } else if (n.type === "folder") {
+        sortFolderAlpha(n.children);
+      }
+      // A project's children are its text, in reading order: never sorted
+      // here — but a folder nested anywhere below one still is.
+      visit(n.children);
     }
   };
   visit(nodes);
   return nodes;
+}
+
+const _alpha = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** Every folder but an Inbox lists its rows alphabetically (natural order,
+ *  so "Chapter 2" comes before "Chapter 10"; case and accents don't
+ *  count). The CARDS notebook stays pinned first. In place, like the
+ *  Inbox's sort, so a drag writes back what is shown — which also means
+ *  a drag can't hold a row out of its alphabetical place. */
+function sortFolderAlpha(children) {
+  children.sort((a, b) => (isCardsHome(b) - isCardsHome(a))
+    || _alpha.compare(String(a.name || ""), String(b.name || "")));
 }
 
 /** Is this row a file kept in a desk's Archive — directly, or inside a
