@@ -119,7 +119,9 @@ The **fill** is what the shape is made of. **Colors** is the light described abo
 
 ## Campfire Cursor
 
-*Experimental, Docs only.* **Toggle Campfire Cursor** in the command palette lets the caret be the only light you write by: every word in the document fades to almost nothing (2%) except those near the caret — above, below and to either side — which show as if lit by its glow. Only the characters are lit — the page behind them stays as it is. It needs a caret Hush draws — **Block**, **Underline** or **Thick Line** (a style's Cursor section) — and goes out if the style changes to the system caret. By default only the caret's line is lit. The light burns steadily — it doesn't blink or pulse with the caret. There is one fire, at the caret of the document you are writing in; while you are in a modal or the sidebar it burns steadily where you left it.
+*Experimental.* **Toggle Campfire Cursor** in the command palette lets the caret be the only light you write by: every word in the document fades to almost nothing (2%) except those near the caret — above, below and to either side — which show as if lit by its glow. Only the characters are lit — the page behind them stays as it is. It needs a caret Hush draws — **Block**, **Underline** or **Thick Line** (a style's Cursor section) — and goes out if the style changes to the system caret. By default only the caret's line is lit. The light burns steadily — it doesn't blink or pulse with the caret. There is one fire, at the caret of the document you are writing in; while you are in a modal or the sidebar it burns steadily where you left it.
+
+In a notebook it lights the text box you are typing in the same way, round that box's caret, and the rest of the canvas goes as dark as the words away from the light, the page colour staying as it is. When no box is open the canvas is left alone.
 
 **Tap Command three times** — either ⌘ key, quickly, with nothing else pressed in between — to light it with the options last used on this desk, or put it out.
 

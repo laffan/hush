@@ -13,7 +13,8 @@
    --cf-in 0 → 1 over 300 ms on the way in and back on the way out, so
    the dark comes down and lifts rather than cutting. Only a surface
    with a caret Hush draws gets it: the light is that caret's. */
-body.campfire-on .cursor-mode-surface:is(.block-cursor, .underline-cursor, .thick-cursor) .cm-editor.cf-surface > .cm-scroller > .cm-content {
+body.campfire-on .cursor-mode-surface:is(.block-cursor, .underline-cursor, .thick-cursor) .cm-editor.cf-surface > .cm-scroller > .cm-content,
+body.campfire-on .nb-cf-surface {
   --cf-glow: calc(var(--cf-peak, 1) * var(--cf-vis, 1));
   --cf-ry: calc(var(--cf-range, 4) * var(--cf-lh, 24px));
   --cf-rx: calc(var(--cf-ry) * 1.4);
@@ -39,6 +40,23 @@ body.campfire-on .cursor-mode-surface:is(.block-cursor, .underline-cursor, .thic
   mask-repeat: no-repeat;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
+}
+
+/* A notebook text box being typed in (notebook/ui/text-campfire.ts) gets
+   the same mask through .nb-cf-surface, above — its caret is the
+   textarea's own. The rest of the canvas has no caret to be lit by, so a
+   veil in the canvas colour stands over it at the campfire's darkness,
+   following --cf-in in and out. */
+.nb-cf-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 199;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+body.campfire-on .nb-cf-veil.on {
+  opacity: calc((1 - var(--cf-base, 0.02)) * var(--cf-in, 1));
 }
 
 /* ── The options modal (campfire/campfire-modal.js) ─────────────── */
