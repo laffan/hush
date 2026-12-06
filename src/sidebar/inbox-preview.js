@@ -138,19 +138,42 @@ export function excerptHtml(state, content, from, to) {
  *  its preview when the library listing holds no body for it (a file not
  *  opened this session), re-read when the file changes. */
 const docCache = new Map();
+/** fileId → the read in flight, so a re-render asks once, not again. */
+const inFlight = new Map();
+/** Reads go one at a time. `load_file` holds the file manager's lock and
+ *  looks the id up in every desk index, so a burst of them (a sidebar of
+ *  card previews) queued ahead of the document being opened is what made
+ *  opening it wait. One at a time, the open is never more than one read
+ *  behind. */
+let queue = Promise.resolve();
 
-export async function loadDocContent(fileId, modified) {
+/** The cached text of `fileId` if it is current, else undefined. Never
+ *  reads. */
+export function cachedDocContent(fileId, modified) {
   const hit = docCache.get(fileId);
-  if (hit && hit.modified === modified) return hit.content;
-  let content = null;
-  try {
-    if (IS_TAURI) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      content = (await invoke("load_file", { id: fileId }))?.content ?? null;
-    }
-  } catch { content = null; }
-  if (typeof content === "string") docCache.set(fileId, { modified, content });
-  return content;
+  return hit && hit.modified === modified ? hit.content : undefined;
+}
+
+export function loadDocContent(fileId, modified) {
+  const hit = cachedDocContent(fileId, modified);
+  if (hit !== undefined) return Promise.resolve(hit);
+  const key = `${fileId}@${modified}`;
+  if (inFlight.has(key)) return inFlight.get(key);
+  const read = queue.then(async () => {
+    let content = null;
+    try {
+      if (IS_TAURI) {
+        const { invoke } = await import("@tauri-apps/api/core");
+        content = (await invoke("load_file", { id: fileId }))?.content ?? null;
+      }
+    } catch { content = null; }
+    if (typeof content === "string") docCache.set(fileId, { modified, content });
+    return content;
+  });
+  queue = read.catch(() => null);
+  inFlight.set(key, read);
+  void read.finally(() => inFlight.delete(key));
+  return read;
 }
 
 function paintDoc(state, el, item, content) {
