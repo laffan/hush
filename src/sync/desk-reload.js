@@ -138,6 +138,9 @@ async function maybeReloadOpenPanes() {
       await refreshProjectOverviewFromDisk();
     } catch (e) { console.warn("Overview Doc reload failed:", e); }
   }
+  if (typeof window !== "undefined" && window.__hushBookViewId) {
+    try { await (await import("../book/book-view.js")).refreshBookFromDisk(); } catch (e) { console.warn("Book view reload failed:", e); }
+  }
 }
 
 function fileInDesk(state, deskId, fileId) {

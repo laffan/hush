@@ -144,6 +144,10 @@ export function createDefaultSettings() {
     campfire: null,
     // The Campfire options last begun on each desk: `{ [deskId]: options }`.
     campfireByDesk: {},
+    // Book view (src/book/book-model.js): each book's style by project,
+    // and per desk which book, where in it, and whether it was open.
+    bookStyles: {},
+    bookByDesk: {},
     // Triple-tap gestures, action → gesture (ui/triple-tap-gestures.js);
     // null takes the defaults.
     tripleTaps: null,

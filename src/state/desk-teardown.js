@@ -98,6 +98,10 @@ export async function tearDownDeskSurfaces(state, deskNode) {
     if (m.isProjectOverviewOpen() && nodeIds.has(m.currentProjectOverviewId())) m.closeProjectOverview();
   } catch (_) { /* Project Overview not loaded */ }
   try {
+    const m = await import("../book/book-view.js");
+    if (m.isBookViewOpen() && nodeIds.has(m.bookViewProjectId())) await m.closeBookView();
+  } catch (_) { /* Book view not loaded */ }
+  try {
     const m = await import("../pdf/pdf-shelf.js");
     if (typeof m.currentShelfContainerId === "function" && nodeIds.has(m.currentShelfContainerId())) {
       m.closePdfShelf();

@@ -488,8 +488,9 @@ function dispatchRowAction(action, nodeId, opts) {
     // dismisses an open Project Overview and vice versa.
     import("../project-overview/project-overview.js").then((m) => m.closeProjectOverview()).catch(() => {});
     import("../pdf/pdf-shelf.js").then((m) => m.openPdfShelf(storedState, nodeId));
-  } else if (action === "view-project-overview") {
-    import("../project-overview/project-overview.js").then((m) => m.openProjectOverview(storedState, nodeId));
+  } else if (action === "view-project-overview" || action === "open-book-view") {
+    if (action === "open-book-view") import("../book/book-view.js").then((m) => m.openBookView(storedState, nodeId));
+    else import("../project-overview/project-overview.js").then((m) => m.openProjectOverview(storedState, nodeId));
   } else if (action === "open-as-stack") {
     handleOpenAsStack(nodeId, storedState, refresh);
   } else if (action === "open-in-new-window") {

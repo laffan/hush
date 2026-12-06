@@ -746,6 +746,13 @@ pub struct AppSettings {
     // (src/campfire/campfire-store.js#readDeskCampfireOptions).
     #[serde(default)]
     pub campfire_by_desk: serde_json::Value,
+    // Book view: each book's style, projectId → { font, fontSize,
+    // lineHeight, headingSize, margin }; and per desk, deskId → { projectId,
+    // open, fileId, offset }. Opaque; see src/book/book-model.js.
+    #[serde(default)]
+    pub book_styles: serde_json::Value,
+    #[serde(default)]
+    pub book_by_desk: serde_json::Value,
     // Triple-tap gestures, action → gesture ("" = none); Null takes the
     // defaults. Opaque; see src/ui/triple-tap-gestures.js.
     #[serde(default)]
@@ -1028,6 +1035,8 @@ impl Default for AppSettings {
             edge_lights_by_desk: serde_json::json!({}),
             campfire: serde_json::Value::Null,
             campfire_by_desk: serde_json::json!({}),
+            book_styles: serde_json::json!({}),
+            book_by_desk: serde_json::json!({}),
             triple_taps: serde_json::Value::Null,
             inbox_preview_by_desk: serde_json::json!({}),
             expanded_views: serde_json::json!({}),

@@ -279,6 +279,7 @@ function getMenuEntries(nodeId, nodeType, inTrash, item, inProject) {
   }
   if (deskable) entries.push({ action: "move-to-desk", label: "Move to Desk\u2026" });
   if (isProject) {
+    entries.push({ action: "open-book-view", label: "Open Book View" });
     entries.push({ action: "toggle-numbering", label: item?.showNumbers ? "Hide numbers" : "Show numbers" });
   }
   // Convert to Project, Split Headings to Files and Convert Headings to

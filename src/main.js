@@ -259,6 +259,8 @@ async function init() {
   import("./links/zotero-link-menu.js").then(({ initZoteroLinkMenu }) => initZoteroLinkMenu(state));
   // Initialize floating pane system (includes global click-outside-to-deactivate)
   phaseSync("floating panes", () => initPaneManager(state));
+  // Book view — a project as a book; reopens the book this desk left open.
+  import("./book/book-view.js").then(({ initBookView }) => initBookView(state));
   // The app is on screen now: the initial surface is mounted, the sidebar
   // is built and the pane system is live. Everything below this line is
   // wiring the user can't see, so the splash comes down here rather than

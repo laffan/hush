@@ -105,6 +105,15 @@ export async function flushEverythingNow(state, reason) {
       }
     } catch (e) { logActivity("files", "warn", "Background flush: Overview Doc", { error: String(e) }); }
 
+    // Book view's documents save on their own short timer.
+    try {
+      if (typeof window !== "undefined" && window.__hushBookViewId) {
+        const m = await import("../book/book-view.js");
+        await m.flushBookView();
+        wrote.push("book");
+      }
+    } catch (e) { logActivity("files", "warn", "Background flush: Book view", { error: String(e) }); }
+
     logActivity("files", "info", "Flushed unsaved work on the way out", {
       reason, surfaces: wrote.join(",") || "none",
     });

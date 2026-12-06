@@ -110,10 +110,9 @@ export function initPaneManager(state) {
   state.on("pdf-unmount", onContextChange);
   state.on("stack-open", onContextChange);
   state.on("stack-unmount", onContextChange);
-  // A Project Overview is its own pane context (getCurrentContext): its
-  // panes hide when you leave it and come back when you return.
-  state.on("project-overview-opened", onContextChange);
-  state.on("project-overview-closed", onContextChange);
+  // A Project Overview and a Book view are pane contexts of their own
+  // (getCurrentContext): their panes hide when you leave and come back.
+  for (const ev of ["project-overview", "book-view"]) { state.on(ev + "-opened", onContextChange); state.on(ev + "-closed", onContextChange); }
 
   // Restore any panes that were open when the app last closed
   restorePanes().catch((e) => console.error("Pane restore failed:", e));
@@ -124,6 +123,7 @@ export function initPaneManager(state) {
  *  (openProjectOverview calls clearActiveFile), so while one is up its
  *  own `po:` context owns pane visibility. */
 function getCurrentContext() {
+  if (typeof window !== "undefined" && window.__hushBookViewId) return "bk:" + window.__hushBookViewId;
   const overviewId = typeof window !== "undefined" ? window.__hushProjectOverviewId : null;
   if (overviewId) return "po:" + overviewId;
   if (appState.currentStackFileId) return "st:" + appState.currentStackFileId;

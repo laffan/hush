@@ -2,7 +2,7 @@
  * Small helpers used by the command palette. Extracted from
  * command-palette.js so that file stays under the 700-line cap.
  */
-import { findNodeByFileId, findParentOfNode, nearestAncestorProjectId, isOverviewDocFile } from "./state/tree-helpers.js";
+import { findNode, findNodeByFileId, findParentOfNode, nearestAncestorProjectId, isOverviewDocFile, isRealProjectNode } from "./state/tree-helpers.js";
 import { chooseAppearance, currentAppearanceChoice } from "./midnight/midnight-controller.js";
 import { MIDNIGHT_ICON } from "./midnight/midnight-icon.js";
 import { buildNightVisionCommands } from "./night-vision/night-vision-commands.js";
@@ -173,4 +173,17 @@ export function currentFileOverviewTarget(s) {
   if (!node) return null;
   const projectId = nearestAncestorProjectId(s.fileTree || [], node.id);
   return projectId ? { projectId, focusKey: fileId } : null;
+}
+
+/** "Open Book View" target: the outermost project around what is open —
+ *  the open project, the open Project Overview's, or a file's inside a
+ *  project — so a chapter opens its whole book. Null when none. */
+export function currentBookTarget(s) {
+  const tree = s.fileTree || [];
+  const fileId = s.currentNotebookFileId || s.currentPdfFileId || s.currentStackFileId || s.currentFileId;
+  const overview = typeof window !== "undefined" ? window.__hushProjectOverviewId : null;
+  let id = s.currentProjectId || overview || null;
+  if (!id && fileId) id = nearestAncestorProjectId(tree, findNodeByFileId(tree, fileId)?.id);
+  for (let up = id && nearestAncestorProjectId(tree, id); up; up = nearestAncestorProjectId(tree, up)) id = up;
+  return id && isRealProjectNode(findNode(tree, id)) ? id : null;
 }

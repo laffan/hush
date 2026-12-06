@@ -15,6 +15,7 @@ import {
   isIOSTauri,
   buildAppearanceCommands,
   currentFileOverviewTarget,
+  currentBookTarget,
 } from "./command-palette-helpers.js";
 import {
   paneAnchorClickPoint, promptNewNotebookName, promptNewStackName,
@@ -265,6 +266,12 @@ function buildCommands(state) {
         const target = currentFileOverviewTarget(s);
         if (!target) return;
         (await import("./project-overview/project-overview.js")).openProjectOverview(s, target.projectId, { focusKey: target.focusKey });
+      } },
+    { id: "open-book-view", section: "Project Overview", label: "Open Book View", keywords: "book read reader spread pages", icon: icons.project, shortcutKey: null, ctx: "shared",
+      hiddenIf: (s) => !currentBookTarget(s) || typeof window !== "undefined" && !!window.__hushBookViewId,
+      action: async (s) => {
+        const id = currentBookTarget(s);
+        if (id) (await import("./book/book-view.js")).openBookView(s, id);
       } },
     { id: "extract-selected", section: "Create", label: "Create New From Selected", icon: icons.newFile, shortcutKey: null, ctx: "shared",
       action: (s) => createNewFromSelected(s) },
