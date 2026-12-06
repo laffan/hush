@@ -45,6 +45,12 @@ body.book-view-active #panel-overlay.hidden,
 body.book-view-active #panel-overlay.hidden .sidebar-grip {
   background: transparent;
 }
+/* Behind the book, the desk's colour too: wherever the book stops short
+   of the window's edge (dock space, a rounding gap), the band shows the
+   desk and not the window's own background — the sidebar's colour. */
+body.book-view-active #app {
+  background: color-mix(in srgb, var(--theme-bg, var(--bg)) 90%, var(--fg) 10%);
+}
 
 /* ── Header ─────────────────────────────────────────────────────── */
 

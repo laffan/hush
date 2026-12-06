@@ -363,10 +363,18 @@ export function publishDockCssVars() {
   // Without this a doc's docked gutter keeps its width reserved and
   // shoves chrome that offsets by these vars across the Overview.
   const suppressed = document.body.classList.contains("project-overview-active");
+  // Book View hides every pane but its own (`.bk-away`, visibility only,
+  // so the pane is still "displayed"). A docked pane from the Doc the
+  // book replaced kept its width reserved here, and the book — placed by
+  // these vars — stood off the window's edge by that much, leaving a
+  // band of the window's background beside it. Only the book's own panes
+  // count while it is up.
+  const bookCtx = typeof window !== "undefined" && window.__hushBookViewId ? "bk:" + window.__hushBookViewId : null;
   for (const [, p] of panes) {
     if (suppressed) break;
     if (!p.docked) continue;
     if (p.el?.style.display === "none") continue;
+    if (bookCtx && p.ownerContext !== bookCtx) continue;
     if (p.dockEdge === "left") {
       leftW = Math.max(leftW, p.width || 0);
       // Absolute viewport x where the left dock ends (pane.x already

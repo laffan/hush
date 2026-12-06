@@ -70,7 +70,7 @@ function wire() {
   state.on("project-overview-opened", () => { if (bookId) void closeBookView(); });
   state.on("multi-select-changed", () => { if (bookId && (state.selectedDocIds || []).length >= 2) void closeBookView(); });
   state.on("files-changed", scheduleRefresh);
-  state.on("panes-changed", markPanes);
+  state.on("panes-changed", () => { if (bookId) markPanes(); });
   state.on("style-changed", () => reader?.recolor());
   // A desk switch puts the book away as it stands, open, for coming back.
   state.on("active-desk-changed", () => { if (bookId) void closeBookView({ keepOpen: true }); });
@@ -276,6 +276,10 @@ function markPanes() {
   import("../pane/pane-state.js").then(({ panes }) => {
     for (const [, p] of panes) p.el?.classList.toggle("bk-away", !!ctx && p.ownerContext !== ctx);
   }).catch(() => {});
+  // The dock space the book is placed by counts only its own panes while
+  // it's up (pane-dock.js#publishDockCssVars): re-publish on the way in
+  // and out, and re-lay the docked panes that are back.
+  import("../pane/pane-dock.js").then((m) => { m.publishDockCssVars(); if (!ctx) m.reflowAllDockedPanes(); }).catch(() => {});
 }
 
 // ── Keys and gestures ──────────────────────────────────────────────
