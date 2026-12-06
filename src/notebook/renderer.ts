@@ -857,12 +857,20 @@ export function drawTextShape(ctx: CanvasRenderingContext2D, shape: TextShape, t
         ctx.restore();
       } else if (run.highlight) {
         const picked = run.highlightIndex !== undefined ? shape.highlightColors?.[run.highlightIndex] : null;
-        const w = ctx.measureText(run.text).width;
+        // The wash covers the font's own box — ascent to descent, as a
+        // Doc's inline highlight does — not the em square from the top
+        // baseline, which sat high and left descenders bare.
+        const m = ctx.measureText(run.text);
+        const w = m.width;
+        const asc = Number.isFinite(m.fontBoundingBoxAscent) ? m.fontBoundingBoxAscent : fontSize * 0.05;
+        const desc = Number.isFinite(m.fontBoundingBoxDescent) ? m.fontBoundingBoxDescent : fontSize * 1.2;
+        const hy = y - asc;
+        const hh = asc + desc;
         ctx.save();
         ctx.fillStyle = picked ? highlightWash(picked) : resolveHighlightBg(run.highlightFlag, flagColors);
-        ctx.fillRect(x, y, w, fontSize + 2);
+        ctx.fillRect(x, hy, w, hh);
         ctx.restore();
-        if (run.highlightIndex !== undefined) rects.push({ index: run.highlightIndex, x, y, w, h: fontSize + 2 });
+        if (run.highlightIndex !== undefined) rects.push({ index: run.highlightIndex, x, y: hy, w, h: hh });
       }
       const isLinkish = !!(run.link || run.wikilink);
       ctx.fillStyle = run.youAreHere ? YAH_TAG_FG
