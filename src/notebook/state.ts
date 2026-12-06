@@ -3739,6 +3739,43 @@ export class DrawingState extends EventTarget {
     this.notify("shapes");
   }
 
+  /** Move the selection by (dx, dy) world px — the arrow keys: 1 px, or
+   *  15 with ⇧ (input-handler.ts). What a pointer drag carries comes too:
+   *  a selected drag area's contents, a selected flowchart node's
+   *  descendants (with the drag areas they title) and their group-mates;
+   *  anything on a hidden or locked layer stays put. A held arrow is one
+   *  step in the history — it is recorded once the keys have been still
+   *  for a moment. */
+  private _nudgeHistoryTimer: ReturnType<typeof setTimeout> | null = null;
+  nudgeSelected(dx: number, dy: number): boolean {
+    if (this.selectedIds.size === 0) return false;
+    const inert = this._inertLayerIds();
+    const moving = new Set<string>();
+    const areaIds = new Set<string>();
+    for (const s of this.shapes) {
+      if (!this.selectedIds.has(s.id) || s.pocketed || this._isShapeInert(s, inert)) continue;
+      moving.add(s.id);
+      if (s.type === "drag-area") areaIds.add(s.id);
+    }
+    if (moving.size === 0) return false;
+    const follow = new Set<string>();
+    if (this.flowDragDescendants) {
+      for (const id of moving) for (const d of this.flowchart.descendantsOf(id)) follow.add(d);
+      this._addTitledAreaFollowers(follow, inert);
+    }
+    const groups = new Set<string>();
+    for (const s of this.shapes) if ((moving.has(s.id) || follow.has(s.id)) && s.groupId) groups.add(s.groupId);
+    for (const s of this.shapes) {
+      if (this._isShapeInert(s, inert) || s.pocketed) continue;
+      if ((s.parentId && areaIds.has(s.parentId)) || (s.groupId && groups.has(s.groupId)) || follow.has(s.id)) moving.add(s.id);
+    }
+    this.shapes = this.shapes.map((s) => moving.has(s.id) ? moveShape(s, dx, dy) : s);
+    this.notify("shapes");
+    if (this._nudgeHistoryTimer) clearTimeout(this._nudgeHistoryTimer);
+    this._nudgeHistoryTimer = setTimeout(() => { this._nudgeHistoryTimer = null; this.recordHistory(); }, 350);
+    return true;
+  }
+
   distributeSelected(axis: "horizontal" | "vertical") {
     const selected = this.shapes.filter((s) => this.selectedIds.has(s.id));
     if (selected.length < 3) return;

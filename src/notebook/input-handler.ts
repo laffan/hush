@@ -459,6 +459,18 @@ export function bindInputEvents(
       return;
     }
 
+    // A bare arrow nudges the selection a pixel; ⇧ + arrow, 15 (state.ts
+    // `nudgeSelected`). Only with something selected and the canvas
+    // holding the keys — an arrow typed into a text shape never gets here.
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && state.selectedIds.size > 0 && !state.editingText
+        && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      const step = e.shiftKey ? 15 : 1;
+      const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+      const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+      if (state.nudgeSelected(dx, dy)) e.preventDefault();
+      return;
+    }
+
     // Copy / Cut — write the current selection out as a `canvas-clipboard@1`
     // envelope so the shapes can be pasted back into Hush, into another Hush
     // window, or into Steiner. Cut additionally deletes the source.
