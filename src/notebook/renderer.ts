@@ -15,7 +15,7 @@ import type { BackgroundImageConfig } from "./renderer-background";
 import { drawSplitChrome } from "./renderer-splits";
 import type { SplitRenderState } from "./renderer-splits";
 import type { FlowchartLayer } from "./flowchart";
-import { flowBackdropIds, drawTextBackdrop, flowNodeIds } from "./renderer-flow-backdrop";
+import { flowBackdropIds, drawTextBackdrop, flowNodeIds, flowNodeBox, NODE_RADIUS } from "./renderer-flow-backdrop";
 
 export interface RenderState {
   shapes: Shape[];
@@ -312,7 +312,7 @@ export function render(canvas: HTMLCanvasElement, state: RenderState): void {
       else if (shape.type === "text") {
         if (backdropIds?.has(shape.id)) drawTextBackdrop(ctx, shape, state.fontFamily, backdropColor, borderFor(shape.id));
         recordHighlights = true;
-        drawTextShape(ctx, shape, theme, state.fontFamily, false, state.flagColors);
+        drawTextShape(ctx, shape, theme, state.fontFamily, false, state.flagColors, !!nodeIds?.has(shape.id));
         recordHighlights = false;
       }
       // Every file thumbnail casts the same subtle drop shadow, so a
@@ -710,7 +710,7 @@ export function highlightWash(color: string): string {
   return color.startsWith("#") ? hexToRgba(color, 0.35) : color;
 }
 
-export function drawTextShape(ctx: CanvasRenderingContext2D, shape: TextShape, theme: CanvasTheme, fontFamily: string, omitGlyphs = false, flagColors?: Record<string, string>) {
+export function drawTextShape(ctx: CanvasRenderingContext2D, shape: TextShape, theme: CanvasTheme, fontFamily: string, omitGlyphs = false, flagColors?: Record<string, string>, chartNode = false) {
   const rects: HighlightRect[] = [];
   const baseFontSize = shape.fontSize;
   // Per-shape face and weight win over the canvas's; absent means
@@ -741,9 +741,14 @@ export function drawTextShape(ctx: CanvasRenderingContext2D, shape: TextShape, t
   // Draw background and/or border (10px pad + 5px radius when bordered)
   if (shape.backgroundColor || shape.borderColor) {
     const bounds = getShapeBounds(shape, fontFamily);
-    const pad = shape.borderColor ? 10 : 4, r = shape.borderColor ? 5 : 0;
-    const bx = bounds.minX - pad, by = bounds.minY - pad;
-    const bw = bounds.maxX - bounds.minX + pad * 2, bh = bounds.maxY - bounds.minY + pad * 2;
+    // A coloured chart node is filled on the rounded box it wore before
+    // it had a colour (and that its arrows end at): the square 4 px pad
+    // read as the corners vanishing the moment a colour was picked.
+    const node = chartNode && shape.backgroundColor ? flowNodeBox(shape, bounds, fontFamily) : null;
+    const pad = shape.borderColor ? 10 : 4, r = node ? NODE_RADIUS : shape.borderColor ? 5 : 0;
+    const bx = node ? node.minX : bounds.minX - pad, by = node ? node.minY : bounds.minY - pad;
+    const bw = node ? node.maxX - node.minX : bounds.maxX - bounds.minX + pad * 2;
+    const bh = node ? node.maxY - node.minY : bounds.maxY - bounds.minY + pad * 2;
     ctx.save();
     if (shape.backgroundColor) {
       ctx.fillStyle = resolveThemeColor(COLOR_PALETTE[shape.backgroundColor] || shape.backgroundColor, theme);

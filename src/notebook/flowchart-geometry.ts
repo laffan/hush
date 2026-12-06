@@ -54,6 +54,15 @@ export function pointToSegment(p: Pt, a: Pt, b: Pt): number {
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
+/** How far an arrow runs straight out of its parent before it turns
+ *  toward the child, in canvas px. A cubic leaves along p0→cp1 and stays
+ *  close to that line for about a third of the control distance, so the
+ *  leaving control point sits three times this far out. The arriving end
+ *  keeps its long control arm: the arrowhead is drawn square to the
+ *  child's edge, and a curve that turned late into it would kink there. */
+export const EXIT_JUT = 3;
+const EXIT_ARM = EXIT_JUT * 3;
+
 function geometryHorizontal(ab: FlowBounds, bb: FlowBounds, arrowHeadSize: number): EdgeGeometry {
   // Pick the side of each box closer to the other so the arrow looks sane
   // even if the user drags the child to the parent's left/below.
@@ -72,7 +81,7 @@ function geometryHorizontal(ab: FlowBounds, bb: FlowBounds, arrowHeadSize: numbe
   const ex = tipX - sign * ah;
   const ey = tipY;
   const dx = Math.max(40, Math.abs(ex - sx) * 0.5);
-  const cp1x = sx + sign * dx;
+  const cp1x = sx + sign * EXIT_ARM;
   const cp2x = ex - sign * dx;
   return {
     p0: { x: sx, y: sy },
@@ -134,8 +143,8 @@ function geometryClosest(ab: FlowBounds, bb: FlowBounds, arrowHeadSize: number):
   // Pull bezier control points along the arrow direction from each end so
   // the curve leaves and arrives perpendicular to the edges it touches.
   const span = Math.max(40, (Math.abs(ex - sx) + Math.abs(ey - sy)) * 0.5);
-  const cp1x = sx + dirX * span;
-  const cp1y = sy + dirY * span;
+  const cp1x = sx + dirX * EXIT_ARM;
+  const cp1y = sy + dirY * EXIT_ARM;
   const cp2x = ex - dirX * span;
   const cp2y = ey - dirY * span;
 

@@ -90,7 +90,7 @@ export function renderForExport(
     ? flowBackdropIds(flowchart, shapes.filter((s) => !s.pocketed), fontFamily)
     : null;
   const backdropColor = canvasBackgroundOverride || theme.canvasBackground;
-  const nodeIds = backdropIds?.size ? flowNodeIds(flowchart) : null;
+  const nodeIds = flowchart?.edges.length ? flowNodeIds(flowchart) : null;
 
   for (const layer of layerOrder) {
     if (layer.hidden) continue;
@@ -106,7 +106,7 @@ export function renderForExport(
       else if (shape.type === "text" && shape.outline) drawOutlineShape(ctx, shape, theme, omitTextGlyphs, flagColors);
       else if (shape.type === "text") {
         if (backdropIds?.has(shape.id)) drawTextBackdrop(ctx, shape, fontFamily, backdropColor, nodeIds?.has(shape.id) ? theme.foreground : null);
-        drawTextShape(ctx, shape, theme, fontFamily, omitTextGlyphs, flagColors);
+        drawTextShape(ctx, shape, theme, fontFamily, omitTextGlyphs, flagColors, !!nodeIds?.has(shape.id));
       }
       else if (shape.type === "image") drawImageShape(ctx, shape, imageCache, false, theme);
     }

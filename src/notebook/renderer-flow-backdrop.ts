@@ -34,7 +34,7 @@ const BACKDROP_RADIUS = 4;
  *  every side — and its arrows end at the box (state.ts anchors them on
  *  `flowNodeBox`). */
 export const NODE_PAD = 10;
-const NODE_RADIUS = 7;
+export const NODE_RADIUS = 7;
 
 // Where capitals start and the baseline falls below a text line's top,
 // per font: `{ capTop, baseline }` as fractions of the font size.
@@ -68,7 +68,10 @@ function inkMetrics(fontFamily: string): { capTop: number; baseline: number } {
 export function flowNodeBox(shape: Shape, b: Bounds, fontFamily: string): Bounds | null {
   if (shape.type !== "text") return null;
   const t = shape as TextShape;
-  if (t.outline || t.backgroundColor) return null;
+  // A coloured node keeps this box: its fill is drawn on it, at
+  // NODE_RADIUS (renderer.ts `drawTextShape`, `chartNode`), so its
+  // arrows end where they did before it was coloured.
+  if (t.outline) return null;
   const fs = t.fontSize || 16;
   const ink = inkMetrics(t.fontFamily || fontFamily);
   // getTextBounds: line slots of fs × LINE_HEIGHT_RATIO, plus 0.25 fs.
