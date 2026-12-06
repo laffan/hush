@@ -288,12 +288,12 @@ export function renderShortcutsTab(settings, searchQuery = "", filetype = "all")
  *  them. */
 function renderTripleTaps(settings, q) {
   const taps = readTripleTaps(settings);
-  const rows = TRIPLE_TAP_ACTIONS.filter((a) => !q || "triple tap".includes(q) || a.label.toLowerCase().includes(q));
+  const rows = TRIPLE_TAP_ACTIONS.filter((a) => !q || "modifier taps triple tap five".includes(q) || a.label.toLowerCase().includes(q));
   if (!rows.length) return "";
   const options = (current) => [`<option value=""${current ? "" : " selected"}>None</option>`,
     ...TRIPLE_TAP_GESTURES.map((g) => `<option value="${g.id}"${current === g.id ? " selected" : ""}>${escHtml(g.label)}</option>`)].join("");
-  return `<div class="settings-section"><h2>Triple taps</h2>
-    <p class="settings-help">Three quick taps of a modifier key, with nothing else pressed — or, for the ⇧ + … and ⌥ + … gestures, with that key held while the other is tapped. Campfire Cursor and Edge Lights turn on with the settings last used on this desk, or off.</p>
+  return `<div class="settings-section"><h2>Modifier taps</h2>
+    <p class="settings-help">Three (or five) quick taps of a modifier key, with nothing else pressed — or, for the ⇧ + … and ⌥ + … gestures, with that key held while the other is tapped. A key with a five-tap action waits a moment after its third tap to see whether more are coming. Campfire Cursor and Edge Lights turn on with the settings last used on this desk, or off.</p>
     ${rows.map((a) => `<div class="settings-row">
       <label>${highlightMatch(a.label, q)}</label>
       <select class="triple-tap-select" data-triple-action="${a.id}">${options(taps[a.id])}</select>

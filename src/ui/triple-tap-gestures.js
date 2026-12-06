@@ -5,7 +5,8 @@
  *
  * A gesture is the tapped modifier, optionally with one other modifier
  * held down throughout: "Meta" is ⌘ tapped three times; "Shift+Meta" is
- * ⇧ held while ⌘ is tapped three times (ui/triple-tap.js).
+ * ⇧ held while ⌘ is tapped three times (ui/triple-tap.js). A `*5` suffix
+ * makes it five taps: "Alt*5" is ⌥ tapped five times.
  *
  * Stored as `settings.tripleTaps`, action → gesture ("" = none). Each
  * gesture belongs to one action at most.
@@ -19,7 +20,15 @@ export const TRIPLE_TAP_GESTURES = [
   { id: "Shift+Meta", label: "⇧ + ⌘ Command ×3" },
   { id: "Shift+Alt", label: "⇧ + ⌥ Option ×3" },
   { id: "Alt+Meta", label: "⌥ + ⌘ Command ×3" },
+  { id: "Alt*5", label: "⌥ Option ×5" },
+  { id: "Shift+Alt*5", label: "⇧ + ⌥ Option ×5" },
+  { id: "Shift*5", label: "⇧ Shift ×5" },
+  { id: "Meta*5", label: "⌘ Command ×5" },
+  { id: "Control*5", label: "⌃ Control ×5" },
 ];
+
+/** Gestures made of five taps rather than three. */
+export const FIVE_TAP_SUFFIX = "*5";
 
 export const TRIPLE_TAP_ACTIONS = [
   { id: "courier", label: "Courier" },
@@ -34,10 +43,12 @@ export const TRIPLE_TAP_ACTIONS = [
 
 export const DEFAULT_TRIPLE_TAPS = Object.freeze({
   courier: "Shift",
-  writeNow: "Alt",
+  // Five taps, not three: Write Now opens a new document and can switch
+  // desks, so it takes a gesture no one makes by accident.
+  writeNow: "Alt*5",
   campfire: "Meta",
   edgeLights: "Shift+Meta",
-  writeNowHere: "Shift+Alt",
+  writeNowHere: "Shift+Alt*5",
 });
 
 const KNOWN = new Set(TRIPLE_TAP_GESTURES.map((g) => g.id));
@@ -63,4 +74,12 @@ export function assignTripleTap(settings, action, gesture) {
   if (gesture) for (const k of Object.keys(next)) if (next[k] === gesture) next[k] = "";
   next[action] = gesture || "";
   return next;
+}
+
+/** The five-tap gestures some action has — the taps the detector waits
+ *  past three for (ui/triple-tap.js), as the plain gesture ("Alt"). */
+export function fiveTapBases(settings) {
+  return Object.values(readTripleTaps(settings))
+    .filter((g) => g.endsWith(FIVE_TAP_SUFFIX))
+    .map((g) => g.slice(0, -FIVE_TAP_SUFFIX.length));
 }

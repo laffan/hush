@@ -21,6 +21,13 @@
  * focus — starts the count over. The left and right keys both count, and
  * may be mixed; both at once is a chord, not a tap.
  *
+ * **Five taps** ride it too, for the gestures the caller names
+ * (`fives`: ⌥ ×5 is Write Now by default), reported as the gesture with
+ * `*5` after it ("Alt*5"). A gesture that has a five-tap action holds
+ * its triple back the GAP_MAX_MS a fourth tap would have to start in —
+ * the fourth tap's press cancels it — so ⌥ ×5 never also fires ⌥ ×3.
+ * Four taps run nothing.
+ *
  * **Double taps** ride the same detector, for the gestures the caller
  * names (`doubles`: ⌘ ×2 opens the To-do list). Two taps can't fire on
  * the second release — that release is also the middle of a triple — so
@@ -32,6 +39,7 @@
 const TAP_MAX_MS = 350;
 const GAP_MAX_MS = 450;
 const TAPS = 3;
+const FIVE = 5;
 
 /** Each tappable key's own event flag, in gesture-name order. */
 const KEYS = [
@@ -52,14 +60,14 @@ function gestureOf(key, e) {
 /** Call `onGesture(gesture)` on the third quick tap of a modifier, and
  *  `onDouble(gesture)` on a second tap no third one follows, for the
  *  gestures `doubles()` returns. */
-export function installTripleTap(onGesture, { doubles = () => [], onDouble = null } = {}) {
+export function installTripleTap(onGesture, { doubles = () => [], onDouble = null, fives = () => [] } = {}) {
   let gesture = "";
   let key = "";
   let taps = 0;
   let lastUp = 0;
   let downAt = 0;
   let down = false;
-  let doubleTimer = 0;
+  let doubleTimer = 0; // a pending double or a held-back triple
   const cancelDouble = () => { clearTimeout(doubleTimer); doubleTimer = 0; };
   const reset = () => { cancelDouble(); taps = 0; down = false; gesture = ""; key = ""; };
 
@@ -97,6 +105,22 @@ export function installTripleTap(onGesture, { doubles = () => [], onDouble = nul
     }
     if (taps < TAPS) return;
     const fired = gesture;
+    if (fives().includes(fired)) {
+      if (taps === TAPS) {
+        // A fourth tap may follow: hold the triple until it can't.
+        doubleTimer = setTimeout(() => {
+          doubleTimer = 0;
+          if (taps !== TAPS || gesture !== fired || down) return;
+          taps = 0;
+          onGesture(fired);
+        }, GAP_MAX_MS);
+        return;
+      }
+      if (taps < FIVE) return;
+      taps = 0;
+      onGesture(`${fired}*5`);
+      return;
+    }
     taps = 0;
     onGesture(fired);
   }, true);

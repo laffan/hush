@@ -5,10 +5,10 @@
  * ui/triple-tap-gestures.js). By default:
  *
  *   ⇧ ×3        Courier
- *   ⌥ ×3        Write Now
+ *   ⌥ ×5        Write Now
  *   ⌘ ×3        Campfire Cursor, on with this desk's last settings, or off
  *   ⇧ + ⌘ ×3    Edge Lights, on with this desk's last settings, or off
- *   ⇧ + ⌥ ×3    Write Now on the desk in front (no desk switch)
+ *   ⇧ + ⌥ ×5    Write Now on the desk in front (no desk switch)
  *
  * Each action's module is imported only when its gesture lands.
  *
@@ -16,7 +16,7 @@
  * the gap a third ⌘ would need, so ⌘ ×3 still reaches its own action.
  */
 import { installTripleTap } from "./ui/triple-tap.js";
-import { readTripleTaps } from "./ui/triple-tap-gestures.js";
+import { readTripleTaps, fiveTapBases } from "./ui/triple-tap-gestures.js";
 
 const ACTIONS = {
   courier: async (state) => (await import("./courier/courier-sheet.js")).toggleCourier(state),
@@ -37,6 +37,7 @@ export function installTripleTapTriggers(state) {
     if (!action) return;
     ACTIONS[action](state).catch((err) => console.error(`Triple tap (${action}) failed:`, err));
   }, {
+    fives: () => fiveTapBases(state.settings),
     doubles: () => ["Meta"],
     onDouble: () => {
       import("./todo/todo-panel.js")
