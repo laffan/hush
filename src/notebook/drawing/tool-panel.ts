@@ -579,7 +579,15 @@ export function createDrawingToolPanel(
     } else {
       const handleW = Math.min(MINIMIZED_HANDLE_LENGTH_HORIZONTAL, parentRect.width);
       const maxLeft = Math.max(0, parentRect.width - handleW);
-      dragTab.style.left = `${Math.min(Math.max(0, minimizedAxisCenter - handleW / 2), maxLeft)}px`;
+      // The pill centres where the bar would — on the visible canvas,
+      // plus a dragged bar's offset (toolbar.ts) — measured now rather
+      // than when it was minimized, so it shifts with the sidebar as the
+      // full bar does instead of staying where it was left.
+      const ins = visibleInsets(state, parent);
+      const usableW = Math.max(0, parentRect.width - ins.left - ins.right);
+      const dx = state.drawingToolbarPosition === "custom" ? (state.drawingToolbarOffset?.x || 0) : 0;
+      const axisCenter = parentRect.width && usableW ? ins.left + usableW / 2 + dx : minimizedAxisCenter;
+      dragTab.style.left = `${Math.min(Math.max(0, axisCenter - handleW / 2), maxLeft)}px`;
       dragTab.style.width = `${handleW}px`;
       dragTab.style.height = `${DRAG_STRIP_THICKNESS}px`;
       if (state.paneHosted) {

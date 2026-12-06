@@ -1074,6 +1074,7 @@ export class NotesCanvas {
 
   /** Update the left inset (sidebar width) so pocket tray and toolbar adjust. */
   setLeftInset(px: number) {
+    if (this.state.leftInset === px) return; // called every frame of a sidebar slide
     this.state.leftInset = px;
     this.state.notify("theme"); // triggers re-render
   }

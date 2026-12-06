@@ -332,14 +332,17 @@ async function init() {
     }
   }
 
-  // Sync notebook left inset when the sidebar opens / closes — grip strip stays visible even when the panel body is collapsed.
+  // Sync notebook left inset with the sidebar's edge as drawn — the grip strip stays visible even when the panel body is
+  // collapsed. Read from the sidebar's live box, and on every frame of its width transition and of a resize drag (the
+  // ResizeObserver below), so a toolbar on the left edge moves with the sidebar instead of jumping ahead of it.
   function syncNotebookInset() {
     if (!state.currentNotebookFileId) return;
     const po = document.getElementById("panel-overlay");
     const panelOpen = po && !po.classList.contains("hidden");
     const panelW = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--panel-width"), 10) || 300;
     const gripW = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-grip-width"), 10) || 24;
-    setNotebookLeftInset(panelOpen ? panelW : gripW);
+    const drawn = po ? po.getBoundingClientRect().right : 0;
+    setNotebookLeftInset(drawn > 0 ? Math.round(drawn) : (panelOpen ? panelW : gripW));
   }
   function syncStackInset() {
     if (!state.currentStackFileId) return;
@@ -352,6 +355,7 @@ async function init() {
   }
   const panelObs = new MutationObserver(() => { syncNotebookInset(); syncStackInset(); });
   panelObs.observe(document.getElementById("panel-overlay"), { attributes: true, attributeFilter: ["class"] });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => syncNotebookInset()).observe(document.getElementById("panel-overlay"));
   state.on("stack-open", syncStackInset);
   document.addEventListener("pane-dock-changed", syncStackInset);
 
