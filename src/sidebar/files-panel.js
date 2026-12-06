@@ -8,7 +8,7 @@ import { findNode, findNodeByFileId, normalizeProjectChildren, enforceSpecialPos
 import { createPane } from "../pane/pane-manager.js";
 import { paneIndicatorsFor, attachPaneIndicatorTooltip } from "./files-panel-pane-indicators.js";
 import { inboxPreviewFor } from "./inbox-preview.js";
-import { canExpandView, isExpandedView, inExpandedView, expandViewButton, toggleExpandedView } from "./expanded-view.js";
+import { canExpandView, inExpandedView, expandViewButton, toggleExpandedView } from "./expanded-view.js";
 import { escHtml, showPromptModal, googleLinkBadgeHtml, computeNumberLabels, DRAG_HANDLE_SVG, isUntitledName } from "./files-panel-shared.js";
 import {
   isInboxId, isImagesId, isPdfsId, isTrashId, isAnySpecialId,
@@ -35,7 +35,7 @@ import {
   isCardItem, augmentTreeWithCards, foldCardParents, noteCardFolds, stripCardsFromTree, renderCardRow, renderCardsHomeRow, cardsHomeIsEmpty, openCard,
   dropCardOnRow, dropCardOutside, trackCardRowHover, onCardIndexChange,
 } from "./files-panel-cards.js";
-import { showsOverviewButton, hidesOverviewDoc } from "./files-panel-overview-badge.js";
+import { hidesOverviewDoc } from "./files-panel-overview-badge.js";
 import { importFileIntoPdf } from "../pdf/pdf-manual-import.js"; // static: its picker must open inside the click
 import { renderFlaggedSection } from "./files-panel-flagged.js";
 import { renderDeskYouAreHere } from "./files-panel-you-are-here.js";
@@ -242,14 +242,11 @@ export function createFilesPanel(container, state, hidePanel) {
           const nameHtml = (isInboxItem(state.fileTree, item) && inboxNameHtml(state, item, label))
             || (isArchiveItem(state.fileTree, item) && inboxNameHtml(state, item, label, false))
             || `<span class="tree-item-name">${label}</span>`;
-          // An Overview with content in it keeps its hover button in view.
-          if (showsOverviewButton(state, item, inTrash)) row.classList.add("has-overview-content");
           row.innerHTML = `${icon}${googleLinkBadgeHtml(item, state)}${nameHtml}${trailing}`;
           // A folder, project or Inbox: the expanded-view button, left of
-          // its menu (expanded-view.js); kept in view while it's on.
+          // its menu (expanded-view.js), shown on hover like the menu.
           if (canExpandView(item, inTrash)) {
             row.querySelector(":scope > .tree-actions")?.insertAdjacentHTML("afterbegin", expandViewButton(state, item));
-            row.classList.toggle("has-expanded-view", isExpandedView(state, item.id));
           }
         }
       }

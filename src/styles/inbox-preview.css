@@ -143,24 +143,8 @@ html.dark-surface .inbox-preview-notebook .inbox-thumb-light { display: none; }
 }
 
 /* The expanded-view button, left of a folder's / project's / Inbox's menu
-   (sidebar/expanded-view.js). Like a project's Overview button it stays in
-   view while the view is on — the menu beside it still waits for the
-   hover, and off hover the strip drops its backing. */
+   (sidebar/expanded-view.js). Shown on hover only, like the menu. */
 .tree-action-expand { margin-right: 4px; }
-.tree-item-row.has-expanded-view .tree-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-.sl-item:not(.sl-hovered) > .sl-item-content .tree-item-row.has-expanded-view .tree-actions {
-  background: transparent;
-}
-.sl-item:not(.sl-hovered) > .sl-item-content .tree-item-row.has-expanded-view .tree-actions > :not(.tree-action-expand) {
-  opacity: 0;
-  pointer-events: none;
-}
-.tree-item-row.has-expanded-view .tree-item-name {
-  margin-right: 49px;
-}
 
 /* In an expanded project, a document that is part of the joined buffer
    (not a note) has the doc-to-doc connector running down its left, at
