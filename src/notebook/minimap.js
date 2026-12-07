@@ -192,7 +192,7 @@ async function loadAndPaintSnapshot(token) {
       import("./notebook-bridge.js"),
     ]);
     const live = getCanvasInstance();
-    const result = renderNotebookSnapshotThumbnail(_canvas, content, live);
+    const result = renderNotebookSnapshotThumbnail(_canvas, content, live, { faintConnections: true }); // connections only, no arrowheads
     _canvas._snapshotCamera = result?.camera || null;
     _canvas._snapshotCssW = _canvas.clientWidth || _canvas.getBoundingClientRect().width;
     _canvas._snapshotCssH = _canvas.clientHeight || _canvas.getBoundingClientRect().height;

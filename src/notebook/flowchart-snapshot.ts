@@ -17,13 +17,18 @@ import type { Bounds, Shape } from "./types";
 
 /** `zoom` is the scale the snapshot is drawn at: the stroke and head are
  *  widened so they still land at least `minPx` / a legible head on the
- *  small raster, where the canvas's 1.5-unit line would be a hair. */
+ *  small raster, where the canvas's 1.5-unit line would be a hair.
+ *  `heads: false` draws the lines alone, each running on to the shape it
+ *  points at (a head of size 0: the line ends at the tip and the head's
+ *  triangle has no area) — the notebook minimap, where a head scaled up
+ *  to stay legible was a large arrow over a small chart. */
 export function snapshotFlowchart(
   shapes: Shape[],
   edges: FlowEdge[] | undefined | null,
   fontFamily: string,
   zoom = 1,
   minPx = 1.5,
+  heads = true,
 ): FlowchartLayer<Shape> | undefined {
   if (!edges || !edges.length) return undefined;
   const own = new Map<string, Bounds>();
@@ -50,6 +55,6 @@ export function snapshotFlowchart(
   });
   flow.deserialize(edges);
   const z = zoom > 0 ? zoom : 1;
-  flow.setArrowMetrics(Math.max(1.5, minPx / z), Math.max(11, (minPx * 6) / z));
+  flow.setArrowMetrics(Math.max(1.5, minPx / z), heads ? Math.max(11, (minPx * 6) / z) : 0);
   return flow;
 }

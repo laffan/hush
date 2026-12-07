@@ -82,11 +82,13 @@ export function renderShapesPreview(targetCanvas, payload, liveCanvas, camera) {
 
 /** Render a notebook snapshot's JSON content into `targetCanvas`.
  *  `liveCanvas` is the active NotesCanvas (used for theme/font/imageCache).
+ *  `opts.faintConnections` (the notebook minimap) draws a flowchart's
+ *  connections as thin, faint lines with no arrowheads.
  *  Returns `{ shapeCount, layerCount, camera, contentBounds }` — the
  *  camera is the one used to project the snapshot, suitable for
  *  callers that want to overlay markers (panes, viewport, etc.) on
  *  top of the thumbnail. `contentBounds` is null for an empty notebook. */
-export function renderNotebookSnapshotThumbnail(targetCanvas, content, liveCanvas) {
+export function renderNotebookSnapshotThumbnail(targetCanvas, content, liveCanvas, opts = {}) {
   const decoded = decodeNotebookContent(content) || { shapes: [], layers: [], flowEdges: [] };
   const shapes = (decoded.shapes || []).filter((s) => !s.pocketed);
   const layers = decoded.layers;
@@ -135,7 +137,10 @@ export function renderNotebookSnapshotThumbnail(targetCanvas, content, liveCanva
     layers,
     includeBackground: true,
     canvasBackgroundOverride: liveCanvas?.state?.canvasBackgroundOverride || "",
-    flowchart: snapshotFlowchart(shapes, decoded.flowEdges, fontFamily, camera.zoom),
+    flowchart: opts.faintConnections
+      ? snapshotFlowchart(shapes, decoded.flowEdges, fontFamily, camera.zoom, 1, false)
+      : snapshotFlowchart(shapes, decoded.flowEdges, fontFamily, camera.zoom),
+    flowchartAlpha: opts.faintConnections ? 0.35 : undefined,
     omitTextGlyphs: false,
   });
 

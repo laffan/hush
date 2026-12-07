@@ -31,6 +31,9 @@ export function renderForExport(
     includeBackground: boolean;
     canvasBackgroundOverride?: string;
     flowchart?: FlowchartLayer<Shape>;
+    /** Draw the flowchart's lines at this opacity (the notebook minimap's
+     *  faint connections); 1 when left out. */
+    flowchartAlpha?: number;
     /** Skip text glyphs (decorations stay). Used by the PDF exporter, which lays vector text on top. */
     omitTextGlyphs?: boolean;
     /** Optional flag colour map; mirrors the live renderer's flag-aware
@@ -38,7 +41,7 @@ export function renderForExport(
     flagColors?: Record<string, string>;
   },
 ): void {
-  const { shapes, camera, imageCache, theme, backgroundPattern, gridSpacing, gridOpacity, fontFamily, layers, includeBackground, canvasBackgroundOverride, flowchart, omitTextGlyphs, flagColors } = opts;
+  const { shapes, camera, imageCache, theme, backgroundPattern, gridSpacing, gridOpacity, fontFamily, layers, includeBackground, canvasBackgroundOverride, flowchart, flowchartAlpha, omitTextGlyphs, flagColors } = opts;
 
   if (includeBackground) {
     ctx.fillStyle = canvasBackgroundOverride || theme.canvasBackground;
@@ -80,7 +83,10 @@ export function renderForExport(
 
   if (flowchart) {
     flowchart.setArrowColor(theme.foreground);
+    ctx.save();
+    if (flowchartAlpha != null) ctx.globalAlpha = flowchartAlpha;
     flowchart.draw(ctx, shapes.filter((s) => !s.pocketed));
+    ctx.restore();
   }
   // The live canvas's backdrop under text an arrow runs beneath — only
   // over a painted background: on a transparent export (a raster that
