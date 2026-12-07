@@ -160,7 +160,7 @@ function buildHost(project) {
     <div class="bk-measure" aria-hidden="true"></div>`;
   host.querySelector(".bk-head-title").textContent = project.name || "Book";
   document.getElementById("app")?.appendChild(host);
-  host.querySelector(".bk-close").addEventListener("click", () => void closeBookView());
+  host.querySelector(".bk-close").addEventListener("click", () => void closeBookView({ back: true }));
   stylePanel = createStylePanel(host.querySelector(".bk-style-btn"), { onChange: onStyle });
   stylePanel.setStyle(style);
   supporting = createSupporting(host, state, {
@@ -180,7 +180,10 @@ function buildHost(project) {
   };
 }
 
-/** Put the book away. `keepOpen` (a desk switch) remembers it as open. */
+/** Put the book away. `keepOpen` (a desk switch) remembers it as open.
+ *  `back` (closed by hand: its close button or Escape) goes back to the
+ *  writing: the document the page on screen belongs to opens with that
+ *  page's first line at the top, and the files panel opens. */
 export async function closeBookView(opts = {}) {
   if (!bookId) return;
   const closed = bookId;
@@ -207,6 +210,21 @@ export async function closeBookView(opts = {}) {
   state.emit("book-view-closed", closed);
   markPanes();
   try { await r?.destroy(); } finally { h?.remove(); }
+  if (opts.back) await backToWriting(place);
+}
+
+async function backToWriting(place) {
+  state.emit("show-files-panel");
+  if (!place?.fileId || somethingIsOpen()) return;
+  await state.openFile(place.fileId);
+  const view = state.currentFileId === place.fileId ? state.editor?.view : null;
+  if (!view) return;
+  const { EditorView } = await import("@codemirror/view");
+  const at = Math.max(0, Math.min(place.offset || 0, view.state.doc.length));
+  requestAnimationFrame(() => view.dispatch({
+    selection: { anchor: at },
+    effects: EditorView.scrollIntoView(at, { y: "start" }),
+  }));
 }
 
 /** Write the book's unsaved words now (the background flush). */
@@ -303,7 +321,7 @@ function onKey(e) {
     if (stylePanel?.isOpen()) stylePanel.close();
     else if (writing || (a && a !== document.body)) { reader.blur(); a?.blur?.(); }
     else if (supporting?.isOpen()) supporting.setOpen(false);
-    else void closeBookView();
+    else void closeBookView({ back: true });
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;

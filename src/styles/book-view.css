@@ -40,10 +40,14 @@ body.book-view-active #drag-region {
   display: none;
 }
 /* The files panel, closed, keeps only its grip arrow over the book: the
-   strip it sits on would show as a band of the desk's background. */
+   strip it sits on would show as a band of the desk's background.
+   `!important` because on iOS theme-colors.js#updatePrivateBoxColor
+   writes the theme colour inline onto #panel-overlay and .sidebar-grip
+   (a WKWebView repaint nudge), and an inline colour beats any plain
+   rule here: that was the band left on the iPad. */
 body.book-view-active #panel-overlay.hidden,
 body.book-view-active #panel-overlay.hidden .sidebar-grip {
-  background: transparent;
+  background: transparent !important;
 }
 /* Behind the book, the desk's colour too: wherever the book stops short
    of the window's edge (dock space, a rounding gap), the band shows the
@@ -360,7 +364,7 @@ body.book-view-active #app {
   position: absolute;
   top: 36px;
   right: 0;
-  width: 250px;
+  width: 270px;
   padding: 12px;
   z-index: 30;
   border-radius: 10px;
@@ -387,14 +391,25 @@ body.book-view-active #app {
   cursor: pointer;
 }
 .bk-style-font.is-active { border-color: var(--fg); }
+/* Label, slider, then its value just right of it. The slider's column
+   may shrink below WebKit's built-in range width (minmax(0, …) and
+   min-width: 0), which otherwise pushed the value out past the
+   popover's edge. */
 .bk-style-row {
   display: grid;
-  grid-template-columns: 74px 1fr 58px;
+  grid-template-columns: 70px minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 6px;
-  padding: 3px 0;
+  column-gap: 8px;
+  margin: 7px 0;
 }
-.bk-style-value { text-align: right; color: var(--bk-ink-soft); }
+.bk-style-row input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+.bk-style-value {
+  min-width: 3.2em;
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--bk-ink-soft);
+}
 .bk-style-reset {
   margin-top: 8px;
   border: none;

@@ -32,7 +32,11 @@ function still(page) {
     c.style.overflow = "hidden";
     for (const child of c.children) child.style.transform = `translateY(${-sc.scrollTop}px)`;
   });
-  for (const el of clone.querySelectorAll("[contenteditable]")) el.setAttribute("contenteditable", "false");
+  // The copy stays editable, as the page is: WebKit can lay out editable
+  // and static text differently (hyphenation among it), so a copy made
+  // static broke its lines at other places than the page under it, and
+  // the text visibly shifted when the turn ended and the page showed
+  // again. `inert` below is what keeps it from taking focus or input.
   clone.querySelectorAll(".cm-cursorLayer, .cm-selectionLayer").forEach((el) => el.remove());
   clone.setAttribute("inert", "");
   clone.setAttribute("aria-hidden", "true");
