@@ -235,6 +235,12 @@ async function backToWriting(place) {
   }));
 }
 
+/** What Zen Focus opens on while the book is up (reader.zenSource), or
+ *  null. Reached through `window.__hushBookZen` so the editor's Zen
+ *  module needn't import the book. */
+export const bookZenSource = () => (bookId && reader ? reader.zenSource() : null);
+if (typeof window !== "undefined") window.__hushBookZen = bookZenSource;
+
 /** Write the book's unsaved words now (the background flush). */
 export const flushBookView = () => reader?.flush() || Promise.resolve();
 
@@ -314,6 +320,8 @@ function stop(e) { e.preventDefault(); e.stopPropagation(); }
 
 function onKey(e) {
   if (!bookId || !reader || e.defaultPrevented) return;
+  // Zen Focus is over the book and takes its own keys (Escape included).
+  if (document.body.classList.contains("zen-focus-active")) return;
   const a = document.activeElement;
   // The keyboard is elsewhere — a pane, the files panel, the palette.
   if (a && a !== document.body && !host?.contains(a)) return;

@@ -413,6 +413,34 @@ export function createReader(appState, els, opts) {
     kick();
   }
 
+  /** What Zen Focus opens on (editor/zen-focus.js): the document being
+   *  written in, at its caret — or, with no page focused, the document at
+   *  the top of the left-hand page, from there. `write(spec)` puts Zen's
+   *  text and selection back and turns to the caret, focused. */
+  function zenSource() {
+    const f = spread.focused();
+    const pl = f ? null : placeOf(at.ci, at.p);
+    const sd = f?.sd || pl?.sd;
+    if (!sd || destroyed) return null;
+    const sel = sd.state.selection.main;
+    const off = pl ? Math.min(pl.offset, sd.length) : 0;
+    return {
+      fileId: sd.seg.fileId,
+      focused: !!f,
+      content: sd.state.sliceDoc(),
+      anchor: f ? sel.anchor : off,
+      head: f ? sel.head : off,
+      write(spec) {
+        if (destroyed || !docs.has(sd.seg.fileId)) return;
+        // Measured now: a save or a sync may have moved the text since.
+        if (spec.changes) spec = { ...spec, changes: { ...spec.changes, from: 0, to: sd.state.doc.length } };
+        sd.dispatch(spec);
+        caret = { sd, view: null, force: true };
+        kick();
+      },
+    };
+  }
+
   /** Select `from`–`to` of document `fileId` and turn to it. */
   function reveal(fileId, from, to) {
     const sd = docs.get(fileId);
@@ -517,6 +545,7 @@ export function createReader(appState, els, opts) {
     turnWithCaret,
     hasFocus: () => !!spread.focused(),
     blur: () => spread.blur(),
+    zenSource,
     place: () => { const pl = placeOf(at.ci, at.p); return pl ? { fileId: pl.fileId, offset: pl.offset } : null; },
     get empty() { return !segs.length; },
 

@@ -2,7 +2,8 @@
  * Zen Focus — fullscreen distraction-free overlay.
  *
  * Picks the prose surface the user is currently working with (notebook
- * text shape > active doc pane > main editor), reads its content +
+ * text shape > Book View page being written in > active doc pane >
+ * Book View's page on screen > main editor), reads its content +
  * cursor position, and mounts a freshly-built CodeMirror editor inside
  * the Zen overlay seeded with that state. The source editor is
  * untouched while Zen is open. On exit the new content + selection
@@ -104,6 +105,18 @@ function pickZenSource(state) {
   if (nbHandle && nbHandle.textarea && document.contains(nbHandle.textarea)) {
     return { kind: "notebook-text", handle: nbHandle };
   }
+  // Book View covers the editors behind it: its pages are the source
+  // (book-view.js, reader.zenSource) — the one being written in, else,
+  // after a doc pane of its own, the page on screen. Never the main
+  // editor or a stack hidden under it.
+  const book = typeof window !== "undefined" && window.__hushBookViewId
+    ? window.__hushBookZen?.() || null : null;
+  if (book?.focused) return { kind: "book", book };
+  if (typeof window !== "undefined" && window.__hushBookViewId) {
+    const pane = panes.get(getActivePaneId());
+    if (pane && pane.fileType === "document" && pane.editor?.view) return { kind: "pane", pane };
+    return book ? { kind: "book", book } : null;
+  }
   if (state.currentStackFileId) {
     const stackView = getActiveStackEditorView(state);
     if (stackView) return { kind: "stack", view: stackView };
@@ -133,6 +146,7 @@ function zenSourceFileId(state, source) {
   if (source.kind === "main") return state.currentFileId || null;
   if (source.kind === "pane") return source.pane.localSync ? null : (source.pane.fileId || null);
   if (source.kind === "stack") return getActiveStackDocFileId();
+  if (source.kind === "book") return source.book.fileId || null;
   return null;
 }
 
@@ -170,6 +184,10 @@ function readSeed(source) {
     const sel = v.state.selection.main;
     return { content: v.state.sliceDoc(), anchor: sel.anchor, head: sel.head };
   }
+  if (source.kind === "book") {
+    const { content, anchor, head } = source.book;
+    return { content, anchor, head };
+  }
   // notebook-text
   const ta = source.handle.textarea;
   return {
@@ -194,6 +212,20 @@ function readSeed(source) {
  *  carries the annotation the properties UI uses for its own writes
  *  rather than being filtered as if it were a keystroke at position 0. */
 function writeBack(source, content, anchor, head) {
+  if (source.kind === "book") {
+    // The book turns to the caret and focuses the page that shows it.
+    // An unchanged text goes back as the selection alone, so the pages
+    // aren't laid out again for nothing.
+    const a = clamp(anchor, 0, content.length);
+    const h = clamp(head, 0, content.length);
+    const same = content === source.book.content;
+    source.book.write({
+      ...(same ? {} : { changes: { from: 0, to: source.book.content.length, insert: content } }),
+      selection: { anchor: a, head: h },
+      annotations: propertiesEdit.of(true),
+    });
+    return;
+  }
   if (source.kind === "main" || source.kind === "stack") {
     const v = source.view;
     const len = v.state.doc.length;

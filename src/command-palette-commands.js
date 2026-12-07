@@ -485,7 +485,7 @@ function buildCommands(state) {
     { id: "focus", section: "Writing", label: "Focus mode", icon: icons.focus, shortcutKey: "shortcutToggleFocus", ctx: "doc",
       action: (s) => s.toggleFocus() },
     { id: "zen", section: "Writing", label: "Zen Focus", icon: icons.focus, shortcutKey: "shortcutZenFocus", ctx: "shared",
-      hiddenIf: (s) => !hasOpenFile(s), action: (s) => s.toggleZenFocus() },
+      hiddenIf: (s) => !hasOpenFile(s) && !window.__hushBookViewId, action: (s) => s.toggleZenFocus() },
     // Sentence mode only for now; word / paragraph are planned but not yet
     // surfaced. Shown only when there's a live selection to break apart.
     // Three start configs: explode (all in margins), or seed the column
