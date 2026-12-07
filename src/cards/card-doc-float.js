@@ -29,11 +29,18 @@
  * outside the scroller, so the text scrolls under it. Its markdown stays
  * at its anchor, and unpinning re-anchors it beside the line it is level
  * with by then (card-doc-plugin.js).
+ *
+ * **Hosted.** Where the editor's state carries `cardFloatHost` (Book
+ * View's pages), the cards are drawn in the host's layer instead: each
+ * in the margin the host names, `HOSTED_GAP` off the text and as wide as
+ * it is (past the page's edge if need be), shown only while its anchor
+ * line is in the host's clip. The text never gives up a gutter there,
+ * and a pinned card hangs by its anchor like any other.
  */
 
 import { ViewPlugin, WidgetType } from "@codemirror/view";
 import { cardSize, withoutPosition, CARD_MIN_WIDTH } from "./card-model.ts";
-import { cardsHidden } from "./card-facet.js";
+import { cardsHidden, cardFloatHost } from "./card-facet.js";
 
 /** What a card leaves in the text: nothing you can see. */
 export class CardAnchorWidget extends WidgetType {
@@ -53,6 +60,7 @@ const GAP = 10;        // between a card and the text
 const EDGE = 6;        // between a card and the surface's edge
 const STACK_GAP = 8;   // between two cards stacked in one margin
 const NARROWEST = 60;  // a card in a gutter, at its narrowest
+const HOSTED_GAP = 15; // between a hosted card and the text
 
 function textEdges(view) {
   const content = view.contentDOM.getBoundingClientRect();
@@ -143,6 +151,11 @@ export function createCardFloatLayer({ field, bind }) {
       // A card that changes height (typed into, narrowed) restacks the
       // cards below it without any change to the document.
       this.resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.measure()) : null;
+      // A hosted editor's cards sit outside it, so its own scrolling
+      // (a page's slice being put in place) has to move them.
+      this.hosted = !!view.state.facet(cardFloatHost);
+      this.onScroll = () => this.measure();
+      if (this.hosted) view.scrollDOM.addEventListener("scroll", this.onScroll, { passive: true });
       this.sync(view.state);
       this.measure();
     }
@@ -188,8 +201,13 @@ export function createCardFloatLayer({ field, bind }) {
           this.resize?.observe(host);
         }
         e.meta = span.meta;
-        const parent = span.meta.pinned ? this.pinLayer : this.layer;
-        if (e.host.parentNode !== parent) parent.appendChild(e.host);
+        if (this.hosted) {
+          // Placed (and shown) by measure, in the host's layer.
+          if (!e.host.parentNode) { e.host.style.display = "none"; this.layer.appendChild(e.host); }
+        } else {
+          const parent = span.meta.pinned ? this.pinLayer : this.layer;
+          if (e.host.parentNode !== parent) parent.appendChild(e.host);
+        }
         next.push(e);
       }
       for (const e of left) { this.resize?.unobserve(e.host); e.binding.destroy(); e.host.remove(); }
@@ -208,6 +226,7 @@ export function createCardFloatLayer({ field, bind }) {
 
     measure() {
       if (!this.entries.length) return;
+      if (this.hosted) { this.measureHosted(); return; }
       this.view.requestMeasure({
         key: this,
         read: (view) => {
@@ -278,9 +297,54 @@ export function createCardFloatLayer({ field, bind }) {
       });
     }
 
+    /** Cards in the host's layer, in its margin, by their anchor lines. */
+    measureHosted() {
+      this.view.requestMeasure({
+        key: this,
+        read: (view) => {
+          const host = view.state.facet(cardFloatHost)?.(view) || { layer: null };
+          if (!host.layer) return { host, placed: [] };
+          const base = host.layer.getBoundingClientRect();
+          const { textLeft, textRight } = textEdges(view);
+          const clip = host.clip;
+          const placed = this.entries.map((e) => {
+            const block = view.lineBlockAt(Math.min(e.from, view.state.doc.length));
+            const line = view.documentTop + block.top;
+            const show = !clip || (line >= clip.top - 0.5 && line < clip.bottom - 0.5);
+            const width = cardSize(e.meta).width;
+            const height = e.host.firstElementChild?.offsetHeight || 0;
+            const x = host.side === "left" ? textLeft - HOSTED_GAP - width : textRight + HOSTED_GAP;
+            const y = line + (typeof e.meta.yPos === "number" ? e.meta.yPos : 0);
+            return { e, show, left: x - base.left, top: y - base.top, width, height };
+          });
+          let bottom = -Infinity;
+          for (const p of placed.filter((q) => q.show).sort((a, b) => a.top - b.top)) {
+            if (p.top < bottom + STACK_GAP) p.top = bottom + STACK_GAP;
+            bottom = p.top + p.height;
+          }
+          return { host, placed };
+        },
+        write: ({ host, placed }) => {
+          this.setGutter(false);
+          const shown = new Set();
+          for (const { e, show, left, top, width } of placed) {
+            if (!show) continue;
+            shown.add(e);
+            if (e.host.parentNode !== host.layer) host.layer.appendChild(e.host);
+            e.host.style.display = "";
+            e.host.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+            e.host.style.setProperty("--float-w", `${Math.round(width)}px`);
+            e.host.firstElementChild?.classList.toggle("narrow", width < CARD_MIN_WIDTH);
+          }
+          for (const e of this.entries) if (!shown.has(e)) e.host.style.display = "none";
+        },
+      });
+    }
+
     destroy() {
       this.resize?.disconnect();
-      for (const e of this.entries) e.binding.destroy();
+      this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
+      for (const e of this.entries) { e.binding.destroy(); e.host.remove(); }
       this.entries = [];
       this.layer.remove();
       this.pinLayer.remove();

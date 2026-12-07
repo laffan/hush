@@ -22,3 +22,15 @@ export const cardsHidden = Facet.define({ combine: (v) => v.some(Boolean) });
  *  metadata write, a move, a delivery. The Doc plugin's boundary guard
  *  and its creation prompt both stand aside for it. */
 export const cardEdit = Annotation.define();
+
+/**
+ * Hands an editor's cards to a layer outside it: `(view) => host`, where
+ * a host is `{ layer, side, clip }` — the element the cards go in (its
+ * own coordinates), the margin they hang in ("left" or "right"), and the
+ * screen rect a card's anchor line must fall in for it to show — or
+ * `{ layer: null }` to show none. Book View's pages (book-segment.js):
+ * each page view is a slice of its document, and its cards hang in the
+ * page's outer margin, past the page's edge, rather than carving a
+ * gutter out of the text. Without it, cards float in the editor itself.
+ */
+export const cardFloatHost = Facet.define({ combine: (v) => v[0] || null });

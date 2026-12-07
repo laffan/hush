@@ -1,5 +1,5 @@
 import { ViewPlugin, Decoration } from "@codemirror/view";
-import { RangeSetBuilder } from "@codemirror/state";
+import { RangeSetBuilder, Facet } from "@codemirror/state";
 import { insideCard } from "../cards/card-facet.js";
 
 // Plugin that hides heading `#` markers unless the cursor is on that
@@ -8,6 +8,13 @@ import { insideCard } from "../cards/card-facet.js";
 // Previously this plugin pulled the markers into the left margin, which
 // got cropped inside narrow panes.
 const headingMarkerHideDeco = Decoration.replace({});
+
+/** A surface where a heading's `#` shows only while this very view has
+ *  the keyboard, as in a card. Book View (book-segment.js): every
+ *  document's caret starts on its first line, its title heading, so
+ *  without this every chapter's title showed its marks while nothing was
+ *  being edited — and several views share one selection there. */
+export const headingMarksNeedFocus = Facet.define({ combine: (v) => v.some(Boolean) });
 
 // Hang-indent wrapped list lines so the continuation aligns with the text
 // after the marker. Pixel-accurate: we measure the marker's actual rendered
@@ -84,7 +91,8 @@ export const headingIndentPlugin = ViewPlugin.fromClass(
       // In a card, a selection only counts while the card has the keyboard.
       // A card left with its caret on a heading line kept that line's
       // markers showing after it was deselected, as if still being edited.
-      const selRanges = view.state.facet(insideCard) && !view.hasFocus ? [] : view.state.selection.ranges;
+      const needsFocus = view.state.facet(insideCard) || view.state.facet(headingMarksNeedFocus);
+      const selRanges = needsFocus && !view.hasFocus ? [] : view.state.selection.ranges;
       const lineTouchesSelection = (lineFrom, lineTo) => {
         for (const r of selRanges) {
           const rFrom = Math.min(r.from, r.to);

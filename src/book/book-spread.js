@@ -42,6 +42,11 @@ export function createSpread(spreadEl, hooks = {}) {
     });
     return { page, folio, text };
   });
+  // The pages' cards hang here, over both pages and past their outer
+  // edges (cardFloatHost, book-segment.js).
+  const cardLayer = document.createElement("div");
+  cardLayer.className = "bk-card-layer";
+  spreadEl.appendChild(cardLayer);
   /** `{ side, sd, slice, box, view, want }` per slice on screen. */
   let slots = [];
 
@@ -186,6 +191,6 @@ export function createSpread(spreadEl, hooks = {}) {
     pageEls: () => pages.map((p) => p.page),
     focused: () => slots.find((s) => s.view.hasFocus) || null,
     blur: () => { for (const s of slots) if (s.view.hasFocus) s.view.contentDOM.blur(); },
-    destroy: () => { clear(); for (const p of pages) p.page.remove(); },
+    destroy: () => { clear(); for (const p of pages) p.page.remove(); cardLayer.remove(); },
   };
 }

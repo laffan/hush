@@ -14,7 +14,7 @@
  *
  * The extensions are the Docs editor's own (createBaseExtensions), so the
  * book edits as a Doc does — its shortcuts, live markdown, focus mode,
- * the campfire. Three are the book's:
+ * the campfire. These are the book's:
  *
  *   - **Titles**: a chapter opens under its document's name, a section
  *     under its own, and a nested project's name heads its first
@@ -27,11 +27,17 @@
  *     page instead (book-view.js, through `onCaret`).
  *   - **Edges**: ↑ on the first line and ↓ on the last go on into the
  *     document before or after (`onEdge`).
+ *   - **Cards** hang in the page's outer margin, past its edge, and never
+ *     narrow the text (`cardFloatHost`, cards/card-doc-float.js); a
+ *     heading's # shows only while its line is being edited
+ *     (`headingMarksNeedFocus`).
  */
 import { EditorView, Decoration, WidgetType, keymap } from "@codemirror/view";
 import { EditorState, StateField, StateEffect, Prec } from "@codemirror/state";
 import { syntaxHighlighting } from "@codemirror/language";
 import { createBaseExtensions, isProgrammaticUpdate, programmaticAnnotations } from "../editor/base-extensions.js";
+import { headingMarksNeedFocus } from "../editor/heading-indent.js";
+import { cardFloatHost } from "../cards/card-facet.js";
 import { getMarkdownHighlight, resolveHeaderColorOverride } from "../editor/markdown-highlight.js";
 import { getActiveTheme } from "../themes/index.js";
 import { logActivity } from "../activity-log.js";
@@ -73,6 +79,19 @@ function titleDecorations(doc, seg) {
     ranges.push(Decoration.widget({ widget: new TitleWidget(seg.name, cls), block: true, side: -1 }).range(0));
   }
   return Decoration.set(ranges, true);
+}
+
+/** Where a view's cards hang (cardFloatHost): in the spread's card layer,
+ *  in its page's outer margin (the right one with a single page up),
+ *  shown while their lines are in the view's slice. A measuring view
+ *  shows none — and, like a page, keeps its full text width. */
+function cardHost(view) {
+  const page = view.dom.closest(".bk-page");
+  const layer = page?.parentElement?.querySelector(":scope > .bk-card-layer");
+  const box = view.dom.parentElement;
+  if (!layer || !box) return { layer: null };
+  const left = page.classList.contains("bk-page-left") && !page.closest(".bk-single");
+  return { layer, side: left ? "left" : "right", clip: box.getBoundingClientRect() };
 }
 
 /** The segment's name, kind or groups changed (setSeg): redraw titles. */
@@ -134,6 +153,8 @@ export function createSegmentDoc(appState, seg, content, style, hooks) {
       edges,
       ...extensions,
       titlesField(seg),
+      headingMarksNeedFocus.of(true),
+      cardFloatHost.of(cardHost),
       EditorView.scrollHandler.of(() => true),
       // An edit reaches onDrawn from apply(), after onChange; this is for
       // CodeMirror's own redraws (its measuring, its scroll anchor).
