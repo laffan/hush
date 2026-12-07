@@ -25,7 +25,7 @@ import { bookChapters, bookSegments, wordCount } from "./book-model.js";
 import { createSegmentDoc, readSegmentText } from "./book-segment.js";
 import { createFlow } from "./book-flow.js";
 import { createSpread } from "./book-spread.js";
-import { createTurner } from "./book-turn.js";
+import { createTurner, control } from "./book-turn.js";
 import { createSlider } from "./book-slider.js";
 import { fontFallbacks } from "../theme-colors.js";
 
@@ -123,7 +123,7 @@ export function createReader(appState, els, opts) {
     const n = aw / ah < 1.05 ? 1 : 2;
     const pw = Math.floor(Math.min(aw / n, ah * PAGE_RATIO));
     const ph = Math.floor(Math.min(ah, pw / 0.6));
-    const m = Math.round(Math.min(style.margin, pw * 0.2, ph * 0.15));
+    const m = Math.round(Math.min(style.margin, pw * 0.3, ph * 0.2));
     const s = els.spread.style;
     s.width = pw * n + "px";
     s.height = ph + "px";
@@ -184,6 +184,7 @@ export function createReader(appState, els, opts) {
       void flow.queue(() => { for (const sd of segs) if (!mine.has(sd)) flow.dropMeasure(sd); });
     }
     void count();
+    markPages();
     const place = placeOf(ci, p);
     if (place) {
       slider.setPosition(segs.indexOf(place.sd), place.offset / Math.max(1, place.sd.length));
@@ -219,18 +220,40 @@ export function createReader(appState, els, opts) {
     return [n + at.p + 1, per === 2 ? n + at.p + 2 : null];
   }
 
+  /** Mark every page laid out so far on the slider, numbered where the
+   *  chapters before it are laid out too. */
+  function markPages() {
+    const out = [];
+    chapters.forEach((_, ci) => {
+      const c = flow.chapter(ci);
+      if (!c) return;
+      const n = firstFolio(ci);
+      c.pages.forEach((pg, i) => {
+        const sd = c.segs[pg.start?.si];
+        if (!sd) return;
+        out.push({ index: segs.indexOf(sd), frac: pg.start.pos / Math.max(1, sd.length), n: n == null ? null : n + i + 1 });
+      });
+    });
+    slider.setPages(out);
+  }
+
   /** Lay out the chapters before the one on screen, so its pages can be
-   *  numbered. Runs until they are (again, after the type changes). */
+   *  numbered, then the rest, so the slider can mark every page. Runs
+   *  until they are (again, after the type changes). */
   async function count() {
     if (counting) return;
     counting = true;
     try {
       while (!destroyed) {
-        const k = chapters.findIndex((_, i) => i < at.ci && flow.chapter(i) && !flow.chapter(i).done);
+        const open = (i) => flow.chapter(i) && !flow.chapter(i).done;
+        let k = chapters.findIndex((_, i) => i <= at.ci && open(i));
+        if (k < 0) k = chapters.findIndex((_, i) => open(i));
         if (k < 0) break;
         const c = flow.chapter(k);
         await flow.ensure(k, c.pages.length + 1);
         if (c.done) {
+          spread.setFolios(folios());
+          markPages();
           // Measuring views are only kept for the chapter on screen.
           void flow.queue(() => {
             const mine = new Set(flow.chapter(at.ci)?.segs || []);
@@ -242,7 +265,7 @@ export function createReader(appState, els, opts) {
         do await sleep(30); while (!destroyed && performance.now() - lastKick < 700);
       }
     } finally { counting = false; }
-    if (!destroyed) spread.setFolios(folios());
+    if (!destroyed) { spread.setFolios(folios()); markPages(); }
   }
 
   /** Turn (or, with `dir` 0, just go) to chapter `ci`, page `p`. */
@@ -277,6 +300,23 @@ export function createReader(appState, els, opts) {
     if (sd) void goToPlace(sd.seg.fileId, Math.round(frac * sd.length), true);
   }
 
+  /** Where a turn in direction `dir` lands: the next spread (1) or the
+   *  one before (-1), across chapters; null at either end of the book. */
+  async function neighbour(dir) {
+    const { ci, p } = at;
+    if (dir > 0) {
+      const pages = await flow.ensure(ci, p + 2 * per);
+      if (pages[p + per]) return { ci, p: p + per };
+      if (ci + 1 < chapters.length) return { ci: ci + 1, p: 0 };
+    } else if (p - per >= 0) {
+      return { ci, p: p - per };
+    } else if (ci > 0) {
+      const pages = await flow.ensureAll(ci - 1);
+      return { ci: ci - 1, p: Math.floor((pages.length - 1) / per) * per };
+    }
+    return null;
+  }
+
   /** The next spread (`dir` 1) or the one before (-1), across chapters. */
   function turn(dir) {
     // Held keys don't queue up turns: one waiting is enough.
@@ -284,19 +324,28 @@ export function createReader(appState, els, opts) {
     navDepth++;
     return navigate(async () => {
       try {
-        const { ci, p } = at;
-        if (dir > 0) {
-          const pages = await flow.ensure(ci, p + 2 * per);
-          if (pages[p + per]) await go(ci, p + per, 1);
-          else if (ci + 1 < chapters.length) await go(ci + 1, 0, 1);
-        } else if (p - per >= 0) {
-          await go(ci, p - per, -1);
-        } else if (ci > 0) {
-          const pages = await flow.ensureAll(ci - 1);
-          await go(ci - 1, Math.floor((pages.length - 1) / per) * per, -1);
-        }
+        const t = await neighbour(dir);
+        if (t) await go(t.ci, t.p, dir);
       } finally { navDepth--; }
     });
+  }
+
+  /** A turn that a gesture drives: returns its handle (`move(f)`,
+   *  `end(commit)`, see book-turn.js), or null while another turn or
+   *  jump is under way. */
+  function drag(dir) {
+    if (destroyed || navDepth > 0) return null;
+    const ctl = control();
+    navDepth++;
+    void navigate(async () => {
+      try {
+        const t = await neighbour(dir);
+        if (!t) { ctl.handle.end(false); return; }
+        const from = { ...at };
+        await turner.turn(dir, () => spread.pageEls(), () => show(t.ci, t.p), ctl, () => show(from.ci, from.p));
+      } finally { navDepth--; }
+    });
+    return ctl.handle;
   }
 
   // ── Writing ──────────────────────────────────────────────────────
@@ -460,6 +509,9 @@ export function createReader(appState, els, opts) {
     reread,
     reveal,
     search,
+    /** Turn to the start of document `fileId` (the contents). */
+    goTo: (fileId) => goToPlace(fileId, 0, true),
+    drag,
     next: () => turn(1),
     prev: () => turn(-1),
     turnWithCaret,

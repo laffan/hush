@@ -8,16 +8,20 @@
  * document; a click on one opens the book there. A click elsewhere on
  * the track goes to that far through the book. A ring marks where the
  * reader is (the top of the left-hand page); at the start of a document
- * it rings that document's dot.
+ * it rings that document's dot. While the pointer is over the foot, a
+ * small tick marks the start of every page laid out so far; pointing at
+ * one names its page number.
  */
 import { escHtml } from "../sidebar/files-panel-shared.js";
 
 export function createSlider(el, hooks = {}) {
   el.classList.add("bk-slider");
-  el.innerHTML = `<div class="bk-slider-track"><div class="bk-slider-fill"></div><div class="bk-slider-thumb"></div></div>`;
+  el.innerHTML = `<div class="bk-slider-track"><div class="bk-slider-fill"></div><div class="bk-slider-ticks"></div><div class="bk-slider-thumb"></div></div>`;
   const track = el.querySelector(".bk-slider-track");
   const fill = el.querySelector(".bk-slider-fill");
   const thumb = el.querySelector(".bk-slider-thumb");
+  const ticks = el.querySelector(".bk-slider-ticks");
+  let pageList = [];
   /** `[{ name, words, kind, start, share }]`, `start` and `share` as
    *  fractions of the book. */
   let items = [];
@@ -43,6 +47,26 @@ export function createSlider(el, hooks = {}) {
       dot.innerHTML = `<span class="bk-slider-label">${escHtml(it.name)}</span>`;
       track.insertBefore(dot, thumb);
     });
+    drawPages();
+  }
+
+  /** `pages`: `[{ index, frac, n }]`, a page starting `frac` of the way
+   *  through segment `index`, numbered `n` (or null while unknown). */
+  function setPages(pages) {
+    pageList = pages;
+    drawPages();
+  }
+
+  function drawPages() {
+    const out = [];
+    for (const pg of pageList) {
+      const it = items[pg.index];
+      if (!it) continue;
+      const x = (it.start + it.share * Math.max(0, Math.min(1, pg.frac))) * 100;
+      const label = pg.n == null ? "" : `<span class="bk-slider-label">Page ${pg.n}</span>`;
+      out.push(`<span class="bk-slider-tick" style="left:${x.toFixed(3)}%">${label}</span>`);
+    }
+    ticks.innerHTML = out.join("");
   }
 
   /** The reader is `frac` of the way through segment `index`. */
@@ -65,5 +89,5 @@ export function createSlider(el, hooks = {}) {
     hooks.onJump?.(i, (x - items[i].start) / items[i].share);
   });
 
-  return { setSegments, setPosition, el };
+  return { setSegments, setPosition, setPages, el };
 }

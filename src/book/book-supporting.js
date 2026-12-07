@@ -1,7 +1,9 @@
 /**
  * Book view's tray, on the right edge: a search over the book and its
  * supporting material (the project's notes, notebooks, stacks and PDFs —
- * the Project Overview's), and the supporting material itself.
+ * the Project Overview's), then split in two: the book's table of
+ * contents above (book-contents.js; a click turns to a document), the
+ * supporting material below.
  *
  * Closed, it is only an arrow, the files panel's own; open, a drawer
  * like a notebook's shelf, starting below the header so the style and
@@ -22,6 +24,7 @@ import { inboxPreviewFor } from "../sidebar/inbox-preview.js";
 import { chevronSvg } from "../ui/chevron.js";
 import { bookMaterials } from "./book-model.js";
 import { parseQuery, snippetHtml, createMaterialSearch } from "./book-search.js";
+import { renderContents } from "./book-contents.js";
 
 const DEBOUNCE_MS = 140;
 const SEARCH_GLYPH = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>`;
@@ -29,7 +32,8 @@ const SEARCH_GLYPH = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7"
 /**
  * `hooks`: `onOpen(node)` — open an item in a pane; `searchBook(terms)` —
  * the book's hits (book-reader.js `search`); `onReveal(fileId, from, to)`
- * — turn to one.
+ * — turn to one; `onGo(fileId)` — turn to a document's start (the
+ * contents).
  */
 export function createSupporting(hostEl, appState, hooks = {}) {
   const panel = document.createElement("aside");
@@ -38,13 +42,20 @@ export function createSupporting(hostEl, appState, hooks = {}) {
     <div class="bk-support-body">
       <label class="bk-support-search">${SEARCH_GLYPH}<input type="search" placeholder="Search" aria-label="Search the book and its material" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" /></label>
       <div class="bk-support-results" hidden></div>
-      <div class="bk-support-list"></div>
+      <div class="bk-support-split">
+        <div class="bk-support-section">Contents</div>
+        <nav class="bk-support-toc" aria-label="Contents"></nav>
+        <div class="bk-support-section">Supporting material</div>
+        <div class="bk-support-list"></div>
+      </div>
     </div>`;
   hostEl.append(panel);
   const grip = panel.querySelector(".bk-support-grip");
   const input = panel.querySelector(".bk-support-search input");
   const results = panel.querySelector(".bk-support-results");
   const list = panel.querySelector(".bk-support-list");
+  const split = panel.querySelector(".bk-support-split");
+  const toc = panel.querySelector(".bk-support-toc");
   const materials = createMaterialSearch(appState);
   let project = null;
   let timer = 0;
@@ -97,6 +108,7 @@ export function createSupporting(hostEl, appState, hooks = {}) {
 
   function render(p) {
     project = p;
+    renderContents(toc, project, (fileId) => { setOpen(false); hooks.onGo?.(fileId); });
     const items = project ? bookMaterials(project) : [];
     list.innerHTML = "";
     if (!items.length) list.innerHTML = `<div class="bk-support-note">No supporting material</div>`;
@@ -109,7 +121,7 @@ export function createSupporting(hostEl, appState, hooks = {}) {
     const my = ++token;
     if (!terms.length) {
       results.hidden = true;
-      list.hidden = false;
+      split.hidden = false;
       return;
     }
     const book = hooks.searchBook?.(terms) || [];
@@ -141,7 +153,7 @@ export function createSupporting(hostEl, appState, hooks = {}) {
     }
     if (!book.length && !found.length) results.innerHTML = `<div class="bk-support-note">No matches</div>`;
     results.hidden = false;
-    list.hidden = true;
+    split.hidden = true;
   }
 
   input.addEventListener("input", () => {

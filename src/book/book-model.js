@@ -98,15 +98,15 @@ export const BOOK_STYLE_LIMITS = {
   fontSize: [13, 26],
   lineHeight: [1.2, 2.2],
   headingSize: [0, 1.6],
-  margin: [24, 96],
+  margin: [24, 150],
 };
 
 export const BOOK_STYLE_DEFAULTS = Object.freeze({
   font: "EB Garamond",
-  fontSize: 19,
+  fontSize: 21,
   lineHeight: 1.5,
   headingSize: 0.6,
-  margin: 60,
+  margin: 80,
 });
 
 const clamp = (v, [lo, hi], d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);

@@ -16,11 +16,13 @@
  * ("Aa", book-style-panel.js) and a close button; the slider along the
  * foot (book-slider.js); a tray on the right edge (book-supporting.js;
  * the right-sidebar shortcut toggles it) with a search over the book and
- * its supporting material, which opens into panes of the book's own.
+ * its supporting material, which opens into panes of the book's own,
+ * under a clickable table of contents (book-contents.js).
  *
  * Turning: → ← ↑ ↓, Page Up / Down and Space when no page has the
  * keyboard; Page Up / Down while writing; a tap or click beside the
- * pages; a swipe; a scroll or trackpad swipe. Escape lets go of the
+ * pages; a finger or a sideways trackpad swipe, which drags the page
+ * over as it goes; an up-and-down scroll (book-gestures.js). Escape lets go of the
  * keyboard, then closes the style popover or the material, then the book.
  *
  * Kept per desk (`settings.bookByDesk`): which book, where in it, and
@@ -30,6 +32,7 @@
 import { bookProject, readBookStyle, saveBookStyle, readBookPlace, saveBookPlace } from "./book-model.js";
 import { createReader } from "./book-reader.js";
 import { createStylePanel } from "./book-style-panel.js";
+import { wireGestures } from "./book-gestures.js";
 import { createSupporting } from "./book-supporting.js";
 
 const PLACE_MS = 800;
@@ -167,10 +170,15 @@ function buildHost(project) {
     onOpen: openPane,
     searchBook: (terms) => reader?.search(terms) || [],
     onReveal: (fileId, from, to) => reader?.reveal(fileId, from, to),
+    onGo: (fileId) => void reader?.goTo(fileId),
   });
   supporting.render(project);
   const stage = host.querySelector(".bk-stage");
-  wireGestures(stage);
+  wireGestures(stage, {
+    reader: () => reader,
+    spread: host.querySelector(".bk-spread"),
+    justClosed: () => !!supporting?.justClosed(),
+  });
   return {
     root: host,
     stage,
@@ -336,47 +344,4 @@ function onKey(e) {
   if (a && a !== document.body && a.matches?.("button") && e.key === " ") return;
   stop(e);
   void (fwd ? reader.next() : reader.prev());
-}
-
-function wireGestures(stage) {
-  // A tap or click beside the pages turns them: right half on, left back.
-  stage.addEventListener("click", (e) => {
-    if (e.target !== stage || !reader) return;
-    // The press that closed the tray only closes it.
-    if (supporting?.justClosed()) return;
-    const r = stage.getBoundingClientRect();
-    void (e.clientX > r.left + r.width / 2 ? reader.next() : reader.prev());
-  });
-  // A sideways swipe with a finger.
-  let start = null;
-  stage.addEventListener("pointerdown", (e) => {
-    start = e.pointerType === "touch" ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
-  });
-  stage.addEventListener("pointerup", (e) => {
-    if (!start || !reader) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    const quick = performance.now() - start.t < 700;
-    start = null;
-    if (quick && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) void (dx < 0 ? reader.next() : reader.prev());
-  });
-  stage.addEventListener("pointercancel", () => { start = null; });
-  // A scroll wheel or a trackpad swipe: one turn per gesture.
-  let acc = 0;
-  let lockUntil = 0;
-  let idle = null;
-  stage.addEventListener("wheel", (e) => {
-    if (e.ctrlKey || !reader) return;
-    e.preventDefault();
-    clearTimeout(idle);
-    idle = setTimeout(() => { acc = 0; }, 220);
-    const now = performance.now();
-    if (now < lockUntil) return;
-    acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(acc) < 90) return;
-    const dir = Math.sign(acc);
-    acc = 0;
-    lockUntil = now + 500;
-    void (dir > 0 ? reader.next() : reader.prev());
-  }, { passive: false });
 }
