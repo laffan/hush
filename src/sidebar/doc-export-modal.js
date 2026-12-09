@@ -127,6 +127,9 @@ export async function openDocExportModal(state) {
     includeTabs: true,
     numberHeadings: false,
     pageNumbers: true,
+    // The opening heading is the document's name, which the export's
+    // filename already carries, so it is left off unless asked for.
+    showTitle: false,
   };
 
   modal.innerHTML = `
@@ -198,6 +201,10 @@ export async function openDocExportModal(state) {
           <label class="nxm-checkbox-label">
             <input type="checkbox" data-choice="pageNumbers" checked />
             Page numbers
+          </label>
+          <label class="nxm-checkbox-label">
+            <input type="checkbox" data-choice="showTitle" />
+            Show title (the opening heading)
           </label>
         </div>
 
@@ -292,9 +299,19 @@ export async function openDocExportModal(state) {
   }
 
   const styleSelect = modal.querySelector(".nxm-style-select");
-  styleSelect.addEventListener("change", () => { choices.style = styleSelect.value; markChanged(); });
-
   const spacingSelect = modal.querySelector(".nxm-spacing-select");
+  styleSelect.addEventListener("change", () => {
+    choices.style = styleSelect.value;
+    // A style designed around a spacing (Draft: double) switches the
+    // dropdown to it; the user can still change it afterwards.
+    const hint = styles.find((st) => st.id === choices.style)?.lineSpacing;
+    if (Number.isFinite(hint)) {
+      choices.lineSpacing = hint;
+      spacingSelect.value = String(hint);
+    }
+    markChanged();
+  });
+
   spacingSelect.addEventListener("change", () => {
     const v = parseFloat(spacingSelect.value);
     choices.lineSpacing = Number.isFinite(v) ? v : 1.5;
@@ -390,6 +407,7 @@ export async function openDocExportModal(state) {
       includeTabs: choices.includeTabs,
       numberHeadings: choices.numberHeadings,
       pageNumbers: choices.pageNumbers,
+      showTitle: choices.showTitle,
     });
   }
 

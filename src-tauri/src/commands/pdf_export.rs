@@ -44,6 +44,9 @@ pub struct PdfExportArgs {
     /// the chosen document style's own heading spacing alone.
     #[serde(default)]
     pub heading_space: f32,
+    /// When the export was made, formatted for the reader's locale.
+    #[serde(default)]
+    pub timestamp: Option<String>,
     #[serde(default)]
     pub references: Vec<ZoteroRef>,
     /// Filenames of images referenced in the markdown. We load their
@@ -75,6 +78,7 @@ pub fn render_doc_pdf(state: State<'_, AppState>, args: PdfExportArgs) -> Result
         line_spacing: args.line_spacing,
         header_scale: args.header_scale,
         heading_space: args.heading_space,
+        timestamp: args.timestamp,
         references: args.references,
         images,
     };
@@ -83,16 +87,19 @@ pub fn render_doc_pdf(state: State<'_, AppState>, args: PdfExportArgs) -> Result
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocStyleSummary {
     pub id: &'static str,
     pub name: &'static str,
+    /// The spacing the modal switches to when this style is picked.
+    pub line_spacing: Option<f32>,
 }
 
 #[tauri::command]
 pub fn list_doc_styles() -> Vec<DocStyleSummary> {
     styles::list()
         .iter()
-        .map(|s| DocStyleSummary { id: s.id, name: s.name })
+        .map(|s| DocStyleSummary { id: s.id, name: s.name, line_spacing: s.line_spacing })
         .collect()
 }
 

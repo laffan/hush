@@ -108,6 +108,10 @@ pub struct ExportRequest {
     /// style's own spacing). See `styles::WrapOptions::heading_space`.
     #[serde(default)]
     pub heading_space: f32,
+    /// When the export was made, formatted by the frontend for the
+    /// reader's locale. Printed by styles that show it (Draft).
+    #[serde(default)]
+    pub timestamp: Option<String>,
     #[serde(default)]
     pub references: Vec<ZoteroRef>,
     #[serde(default)]
@@ -201,6 +205,7 @@ pub fn render_pdf(req: &ExportRequest) -> Result<Vec<u8>, String> {
         line_spacing: req.line_spacing,
         header_scale: req.header_scale,
         heading_space: req.heading_space,
+        timestamp: req.timestamp.clone(),
     };
     let main_source = styles::wrap(style, &body, &wrap_opts);
 
@@ -275,6 +280,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };
@@ -331,7 +337,7 @@ mod tests {
         let style = styles::lookup("formal").unwrap();
         let source = styles::wrap(style, body, &styles::WrapOptions {
             bibliography: None, number_headings: false, page_numbers: false,
-            line_spacing: 1.5, header_scale: 1.0, heading_space: 0.0,
+            line_spacing: 1.5, header_scale: 1.0, heading_space: 0.0, timestamp: None,
         });
         let world = world::ExportWorld::new(source, None, None, vec![]);
         typst::compile::<typst::layout::PagedDocument>(&world)
@@ -400,6 +406,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };
@@ -427,6 +434,7 @@ mod tests {
                 line_spacing: 1.5,
                 header_scale: 1.0,
                 heading_space,
+                timestamp: None,
             },
         );
         let world = world::ExportWorld::new(source, None, None, vec![]);
@@ -473,6 +481,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };
@@ -496,6 +505,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![ZoteroRef {
                 key: "ABC".into(),
                 citekey: "halbwachs1992".into(),
@@ -530,6 +540,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };
@@ -556,6 +567,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![ZoteroRef {
                 key: "ABC".into(),
                 citekey: "halbwachs1992".into(),
@@ -588,6 +600,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };
@@ -616,6 +629,7 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
             references: vec![],
             images: vec![],
         };

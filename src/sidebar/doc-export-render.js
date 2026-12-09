@@ -96,8 +96,9 @@ export async function renderPdfBytes(state, content, choices, name) {
   }
   // The document's first line is its filename by Hush's naming
   // convention; drop it from the PDF body so the name isn't duplicated
-  // (it already rides into the OS via the export filename).
-  const body = stripLeadingTitleLine(content, name);
+  // (it already rides into the OS via the export filename) — unless the
+  // export asks to show it.
+  const body = choices.showTitle ? content : stripLeadingTitleLine(content, name);
   // Load references whenever the doc cites anything — they're needed both
   // for the bibliography (when on) and for inline author-date formatting
   // (always, so the prose never shows raw citekeys).
@@ -122,6 +123,9 @@ export async function renderPdfBytes(state, content, choices, name) {
       lineSpacing: Number.isFinite(choices.lineSpacing) ? choices.lineSpacing : 1.5,
       headerScale: Number.isFinite(choices.headerScale) ? choices.headerScale : 1.0,
       headingSpace: Number.isFinite(choices.headingSpace) ? choices.headingSpace : 0,
+      // Printed by styles that show it (Draft's header), in the reader's
+      // own locale and time zone, which the backend doesn't know.
+      timestamp: new Date().toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }),
       references,
       imageFilenames,
     },

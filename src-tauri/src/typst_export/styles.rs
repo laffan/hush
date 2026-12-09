@@ -22,6 +22,11 @@ Constraints on a style preamble:
 pub struct Style {
     pub id: &'static str,
     pub name: &'static str,
+    /// The line spacing the style is designed around, when it has one.
+    /// `wrap` always applies the modal's spacing (the user's choice wins);
+    /// this is what the modal switches its dropdown to when the style is
+    /// picked — Draft asks for double spacing.
+    pub line_spacing: Option<f32>,
     preamble: &'static str,
 }
 
@@ -53,6 +58,16 @@ pub struct WrapOptions {
     /// export that doesn't touch the knob renders exactly as it did
     /// before the option existed.
     pub heading_space: f32,
+    /// When the export was made, already formatted for the reader (the
+    /// frontend knows the locale and time zone). Bound as
+    /// `export-timestamp` ahead of every preamble — empty when absent —
+    /// so a style can print it (Draft does, in its header).
+    pub timestamp: Option<String>,
+}
+
+/// A Rust string as a Typst string literal's contents.
+fn typst_str(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " ")
 }
 
 pub fn lookup(id: &str) -> Option<&'static Style> {
@@ -96,6 +111,10 @@ pub fn wrap(style: &Style, body: &str, opts: &WrapOptions) -> String {
         1.0
     };
     out.push_str(&format!("#let header-scale = {}\n", header_scale));
+    out.push_str(&format!(
+        "#let export-timestamp = \"{}\"\n",
+        typst_str(opts.timestamp.as_deref().unwrap_or(""))
+    ));
 
     out.push_str(style.preamble);
     out.push('\n');
@@ -188,7 +207,23 @@ mod tests {
             line_spacing: 1.5,
             header_scale: 1.0,
             heading_space: 0.0,
+            timestamp: None,
         }
+    }
+
+    #[test]
+    fn timestamp_bound_and_escaped() {
+        let none = wrap(formal(), "body", &base());
+        assert!(none.contains("#let export-timestamp = \"\"\n"), "got: {}", none);
+        let t = wrap(formal(), "body", &WrapOptions { timestamp: Some("9 \"Dec\" \\ 2026".into()), ..base() });
+        assert!(t.contains(r#"#let export-timestamp = "9 \"Dec\" \\ 2026""#), "got: {}", t);
+    }
+
+    #[test]
+    fn draft_style_registered_with_double_spacing() {
+        let d = lookup("draft").expect("draft style");
+        assert_eq!(d.line_spacing, Some(2.0));
+        assert!(d.preamble.contains("export-timestamp"));
     }
 
     #[test]
@@ -247,14 +282,69 @@ static STYLES: &[Style] = &[
     Style {
         id: "formal",
         name: "Formal",
+        line_spacing: None,
         preamble: FORMAL_PREAMBLE,
     },
     Style {
         id: "article-2col",
         name: "Article (2 Column)",
+        line_spacing: None,
         preamble: ARTICLE_TWO_COLUMN_PREAMBLE,
     },
+    Style {
+        id: "draft",
+        name: "Draft",
+        line_spacing: Some(2.0),
+        preamble: DRAFT_PREAMBLE,
+    },
 ];
+
+/// A working draft to mark up by hand: double spaced (the style's
+/// `line_spacing` hint), ragged right so the word spacing stays even, a
+/// 2.5in right margin to write in, and a header on every page saying
+/// it is a draft and when it was exported (`export-timestamp`).
+/// Paragraph spacing matches the double-spaced leading, so the page
+/// reads as one even run of lines, as a typed manuscript does.
+const DRAFT_PREAMBLE: &str = r##"
+#set page(
+  paper: "us-letter",
+  margin: (left: 1in, right: 2.5in, top: 1in, bottom: 1in),
+  fill: white,
+  header: {
+    set text(font: "Libertinus Serif", size: 8.5pt, fill: luma(110))
+    smallcaps[Draft]
+    h(1fr)
+    export-timestamp
+  },
+)
+#set text(
+  font: "Libertinus Serif",
+  size: 12pt,
+  lang: "en",
+)
+#set par(
+  justify: false,
+  leading: 1.5em,
+  first-line-indent: (amount: 0.5in, all: false),
+  spacing: 1.5em,
+)
+#show heading: set text(weight: "semibold")
+#show heading.where(level: 1): it => block(below: 1.5em)[#text(size: header-scale * 1.3em)[#it]]
+#show heading.where(level: 2): it => block(above: 1.6em, below: 1.2em)[#text(size: header-scale * 1.12em)[#it]]
+#show heading.where(level: 3): it => block(above: 1.3em, below: 1em)[#text(size: header-scale * 1em)[#it]]
+#show link: set text(fill: rgb("#1a4b8c"))
+#show raw.where(block: true): block.with(
+  fill: luma(245),
+  inset: 8pt,
+  radius: 4pt,
+  width: 100%,
+)
+#show quote.where(block: true): it => block(
+  stroke: (left: 2pt + luma(180)),
+  inset: (left: 1em, top: 0.4em, bottom: 0.4em),
+  it.body,
+)
+"##;
 
 /// White page, serif body, generous line spacing — the brief from the
 /// initial spec. New Computer Modern Math is loaded for inline math so
