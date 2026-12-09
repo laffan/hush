@@ -479,6 +479,10 @@ export function createDefaultSettings() {
     // Spellcheck (spellbook crate, en_US Hunspell). Persisted because
     // load is ~10 ms — no cold-start penalty worth deferring.
     spellcheckMode: false,
+    // The system's own spelling / grammar underlines in doc surfaces
+    // (editor/system-text-checks.js). Stood down while Spellcheck or
+    // Proofread mode is on, so two sets of underlines never overlap.
+    systemTextChecks: true,
 
     // Session state
     lastFileId: null,

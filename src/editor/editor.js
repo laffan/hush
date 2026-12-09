@@ -47,6 +47,7 @@ import { caretFollowPlugin } from "./caret-follow.js";
 import { createGoogleDocsPasteExtension } from "./google-docs/paste-extension.js";
 import { createGrammarCheckPlugin, createGrammarHoverTooltip } from "./plugins/grammar-check.js";
 import { phoneTextInputAttributes } from "./phone-text-input.js";
+import { systemTextChecks } from "./system-text-checks.js";
 import { createSpellcheckPlugin, spellcheckClickHandler } from "./plugins/spellcheck.js";
 import { getMarkdownHighlight, resolveHeaderColorOverride, headingSizeOf } from "./markdown-highlight.js";
 import {
@@ -343,7 +344,7 @@ export function createEditor(container, state) {
       typewriterDocEnd(state), keymap.of([...hushDefaultKeymap, ...historyKeymap]), // ⌘↓ stops short of the runway (typewriter.js)
       placeholder("Start writing..."),
       EditorView.lineWrapping,
-      phoneTextInputAttributes(), // also in createBaseExtensions
+      phoneTextInputAttributes(), systemTextChecks(), // both also in createBaseExtensions
   ];
 
   const startState = EditorState.create({

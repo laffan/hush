@@ -35,6 +35,7 @@ import { createPinnedOutlineEditor } from "./editor/outline-pinned-editor.js";
 import { initCards } from "./cards/cards-init.js";
 import { initOutlineCanvas } from "./outline/outline-canvas-element.js";
 import { isMidnightActive } from "./midnight/midnight-mode.js";
+import { wireSystemTextChecks } from "./editor/system-text-checks.js";
 
 // A pinned outline's panel holds a full doc surface built by the pane
 // editor factory; outline-view.js can't import that without closing an
@@ -393,6 +394,8 @@ async function init() {
   // every gated [data-tooltip] element gets / loses its native title attr.
   setTooltipsEnabled(!!state.settings.showTooltips);
   state.on("settings-changed", () => setTooltipsEnabled(!!state.settings.showTooltips));
+  // The system's own spelling / grammar underlines in doc surfaces.
+  wireSystemTextChecks(state);
 
   // The full-height .sidebar-grip on the panel's right edge is the sole
   // open/close affordance now — the left-edge hover trigger and the

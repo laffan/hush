@@ -1,6 +1,7 @@
 import { EditorView, keymap, drawSelection, placeholder } from "@codemirror/view";
 import { multiCursorExtension } from "./multi-cursor.js";
 import { phoneTextInputAttributes } from "./phone-text-input.js";
+import { systemTextChecks } from "./system-text-checks.js";
 import { Prec, Compartment, Annotation, Transaction } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -322,6 +323,7 @@ export function createBaseExtensions(state, onChange, opts) {
     placeholder(opts?.placeholder || "Start writing..."),
     EditorView.lineWrapping,
     phoneTextInputAttributes(), // also in editor.js
+    systemTextChecks(), // also in editor.js
     _editableComp.of(EditorView.editable.of(true)),
   ];
 

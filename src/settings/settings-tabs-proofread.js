@@ -105,6 +105,20 @@ export function renderProofreadTab(settings) {
 
   return `
     <div class="settings-section">
+      <h2>System spelling &amp; grammar</h2>
+      <div class="settings-row">
+        <label for="setting-system-text-checks">Show the system's spelling and grammar underlines</label>
+        <input type="checkbox" id="setting-system-text-checks" ${settings.systemTextChecks !== false ? "checked" : ""} />
+      </div>
+      <p class="settings-help">
+        The underlines the operating system draws in any text field, with
+        its suggestions on right-click. On the Mac, grammar is checked too
+        once <em>Check Grammar With Spelling</em> is ticked in the
+        right-click menu's Spelling and Grammar submenu. They stand down
+        while Spellcheck or Proofread mode is on.
+      </p>
+    </div>
+    <div class="settings-section">
       <h2>Proofread mode</h2>
       <p class="settings-help">
         Proofread mode is a single doc-only toggle accessed from the
@@ -128,6 +142,13 @@ export function renderProofreadTab(settings) {
 }
 
 export async function bindProofreadTab(saveSetting, settings, rerender) {
+  const systemChecks = document.getElementById("setting-system-text-checks");
+  if (systemChecks) {
+    systemChecks.addEventListener("change", () => {
+      settings.systemTextChecks = systemChecks.checked;
+      saveSetting("systemTextChecks", systemChecks.checked);
+    });
+  }
   if (!_cachedRules) {
     await fetchRules();
     rerender();

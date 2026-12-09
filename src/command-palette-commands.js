@@ -71,6 +71,7 @@ import {
 import { getCanvasInstance } from "./notebook/notebook-bridge.js";
 import { buildDeskCommands } from "./command-palette-desk-commands.js";
 import { buildSessionCommands } from "./command-palette-session-commands.js";
+import { buildSystemTextCheckCommands } from "./editor/system-text-checks.js";
 import { buildGoogleCommands } from "./command-palette-google-commands.js";
 import { buildStickyCommands } from "./sticky/sticky-commands.js";
 
@@ -678,6 +679,7 @@ function buildCommands(state) {
       action: (s) => s.updateSettings({ showProjectHeadings: false }) },
     ...buildDeskCommands({ state, icons, typeIcons, desktop, ipad, enterDeskPicker, currentFileTreeNodeId }),
     ...buildSessionCommands(),
+    ...buildSystemTextCheckCommands(),
   ];
 
   return all.filter(cmd => {

@@ -830,6 +830,10 @@ pub struct AppSettings {
     pub proofread_disabled_rules: Vec<String>,
     #[serde(default)] // Spellcheck (spellbook) — persisted; ~10 ms load.
     pub spellcheck_mode: bool,
+    // The system's own spelling (and, on the Mac, grammar) underlines in
+    // doc surfaces — WebKit's checker, let through by `spellcheck="true"`.
+    #[serde(default = "default_true")]
+    pub system_text_checks: bool,
     #[serde(skip)]
     pub data_dir: PathBuf,
 }
@@ -1052,6 +1056,7 @@ impl Default for AppSettings {
             scroll_position: None,
             proofread_disabled_rules: default_proofread_disabled_rules(),
             spellcheck_mode: false,
+            system_text_checks: true,
             notebook_appearance_mode: default_notebook_appearance(),
             notebook_theme_id: default_notebook_theme(),
             notebook_background_pattern: default_notebook_bg_pattern(),
