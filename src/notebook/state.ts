@@ -37,13 +37,15 @@ import type { OutlineButtonId, OutlineLayout } from "./outline-shape";
 import { pinnedOutlineOffset } from "./renderer";
 import { outlineFromFlowchart, addCheckboxes, isConvertibleList } from "../outline/outline-model";
 import { collectShapesInPolygon, rectPolygon } from "./selection-region";
+import type { SplitDragState, SplitHoverState, SplitPreviewState } from "./state-splits";
 import {
-  type SplitDragState, type SplitHoverState, type SplitPreviewState, type SplitTapPending,
-  dismissSplitInteraction, splitPointerDown, splitPointerMove, splitPointerUp,
-} from "./state-splits";
+  type SplitTapPending,
+  abandonSplitGesture, dismissSplitInteraction, splitPointerDown, splitPointerMove, splitPointerUp,
+} from "./split-pointer";
 // PERF-HUD (temporary): tracer singleton — see perf-hud.ts.
 import { perf } from "./perf-hud";
 import { TouchGate } from "./touch-hold";
+import { type ProofHoldMenu, offerProofHoldMenu } from "./proof-hold";
 import { hitTestSplits } from "./splits";
 import { placeBookmark } from "./bookmarks";
 import { addCardShape, toggleCardCollapsed } from "./card-shape";
@@ -117,7 +119,7 @@ type StateKey = "shapes" | "selectedIds" | "tool" | "color"
   // — a hover highlight, a gesture promotion to two-finger pan — must
   // repaint through these keys instead so pan-only sessions never
   // trigger content saves.
-  | "flowHoveredEdgeId" | "desktopOutlineHover" | "interaction";
+  | "flowHoveredEdgeId" | "desktopOutlineHover" | "interaction" | "proofHoldMenu";
 
 export type ReorderMode = "swap" | "ripple";
 
@@ -182,7 +184,7 @@ export class DrawingState extends EventTarget {
    *  `PROOF_TEXT_STYLE`); untouched everywhere else. */
   newTextStyleOverride: { fontFamily?: string; bold?: boolean; color?: string } | null = null;
 
-  // === Splits / Grabs (see splits.ts + state-splits.ts) ===
+  // === Splits / Grabs (see splits.ts, state-splits.ts, split-pointer.ts) ===
   /** Notebook-level cut lines. Not shapes: no bounds, no layer, never
    *  selected — hence their own list, persisted beside `bookmarks`. */
   splits: Split[] = [];
@@ -196,6 +198,9 @@ export class DrawingState extends EventTarget {
   /** A touch contact that would cut a split or place a grab, held until
    *  pointer-up proves it was a tap and not the first finger of a pan. */
   splitTapPending: SplitTapPending | null = null;
+  /** The "Split or Grab?" menu a held finger opened on a proof
+   *  (proof-hold.ts). Session-only; repaint-only key "proofHoldMenu". */
+  proofHoldMenu: ProofHoldMenu | null = null;
   /** Hovered split line + its action cluster (screen px). */
   splitHover: SplitHoverState | null = null;
   /** Where the split / grab / place line would land, under the cursor. */
@@ -617,10 +622,11 @@ export class DrawingState extends EventTarget {
       this.notify("drawingMode");
     } else if (!b) {
       // Restoring the toolbar drops the user back into drawing with
-      // the first brush slot active — opening the pencil pill should
+      // the default brush slot active — opening the pencil pill should
       // mean "I want to draw again" without a separate brush click.
-      if (this.activeBrushSlot !== 0) {
-        this.activeBrushSlot = 0;
+      const slot = this.defaultBrushSlot;
+      if (this.activeBrushSlot !== slot) {
+        this.activeBrushSlot = slot;
         this.notify("activeBrushSlot");
       }
       if (this.drawingSubTool !== "draw") {
@@ -675,6 +681,14 @@ export class DrawingState extends EventTarget {
       this.notify("camera");
     }
     this.notify("canvasRotationEnabled");
+  }
+
+  /** The slot a fresh pick-up of the pen lands on: the red marking-up
+   *  pen (slot 2) on a proofread notebook, where every stroke is a
+   *  correction on a printed page, and the theme-ink pen (slot 1)
+   *  everywhere else. */
+  get defaultBrushSlot(): number {
+    return this.proof ? 1 : 0;
   }
 
   setActiveBrushSlot(i: number) {
@@ -1005,6 +1019,8 @@ export class DrawingState extends EventTarget {
    *  used to (touch-hold.ts). */
   private _touchGate = new TouchGate({
     replay: (down) => this.handlePointerDown(down),
+    // On a proof a held finger asks "Split or Grab?" instead.
+    hold: (down) => offerProofHoldMenu(this, down.clientX, down.clientY),
     beginPan: (down) => {
       this._isPanningActive = true;
       this._panStart = { x: down.clientX, y: down.clientY };
@@ -2876,15 +2892,10 @@ export class DrawingState extends EventTarget {
       this._pocketDragPending = false;
       changed = true;
     }
-    // A split-line drag promoted into a two-finger pan commits whatever
-    // it moved rather than snapping back — the content and the line are
-    // already consistent, and rewinding a half-finished concertina is
-    // more surprising than keeping it.
+    // A second finger turned a split / grab gesture into a pan: see
+    // `abandonSplitGesture` for what is kept and what is taken back.
     if (this.splitDrag || this.grabBandDrag || this.splitHover || this.splitTapPending) {
-      // A pending touch tap is abandoned outright — the second finger
-      // that triggered this is a pan, not a cut.
-      this.splitTapPending = null;
-      splitPointerUp(this);
+      abandonSplitGesture(this);
       if (this.splitHover) this.splitHover = null;
       changed = true;
     }

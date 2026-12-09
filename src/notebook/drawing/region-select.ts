@@ -38,7 +38,7 @@ export interface RegionSelectController {
   /** Engine delta #32 — completed lasso / marquee polygon, engine-local. */
   onLassoRegion(poly: number[][]): void;
   /** Engine delta #33 — a finger dragged in pen mode; start a marquee. */
-  onFingerDragSelect(e: { pointerId: number; point: { x: number; y: number } }): void;
+  onFingerDragSelect(e: { pointerId: number; point: { x: number; y: number }; client?: { x: number; y: number } | null }): void;
   /** Engine delta #33 — a finger tapped without drifting or holding. */
   onFingerTap(): void;
   /** The pen held still on a stroke (the engine's long-press). */
@@ -75,8 +75,11 @@ export function createRegionSelect(deps: {
   /** Synchronous counterpart for the selection engine's event capture,
    *  so the same pen contact doesn't also open a lasso. */
   setSelectionEventActive: (active: boolean) => void;
+  /** A finger held still, at a client point: true when the host took it
+   *  (a proof's Split / Grab menu) and no marquee should start. */
+  onFingerHold?: (client: { x: number; y: number }) => boolean;
 }): RegionSelectController {
-  const { state, anchor, selectionBox, flashHint, setEngineTool, setSelectionEventActive } = deps;
+  const { state, anchor, selectionBox, flashHint, setEngineTool, setSelectionEventActive, onFingerHold } = deps;
 
   // Sub-tool the user was on before a lasso / marquee promoted them
   // into select mode. Restored when the region misses or they tap away
@@ -131,9 +134,12 @@ export function createRegionSelect(deps: {
     }
   }
 
-  function onFingerDragSelect(e: { pointerId: number; point: { x: number; y: number } }): void {
+  function onFingerDragSelect(e: { pointerId: number; point: { x: number; y: number }; client?: { x: number; y: number } | null }): void {
     const sel = selectionBox.current;
     if (!sel) return;
+    // A finger held still on a proof asks "Split or Grab?" instead
+    // (proof-hold.ts; engine delta #42 supplies the finger's point).
+    if (e.client && onFingerHold?.(e.client)) return;
     // A live selection turns the finger into a mover: dragging from
     // anywhere on the canvas carries the whole selection, no hunting for
     // the bbox. Sweeping a new region means tapping to clear first —

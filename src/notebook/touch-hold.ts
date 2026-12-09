@@ -36,6 +36,10 @@ interface Pending {
 export interface TouchGateHost {
   /** Run the original pointer-down for a press the gate held back. */
   replay(down: PointerEvent): void;
+  /** A press held still past the hold time, before it is replayed.
+   *  True takes it over (a proof's Split / Grab menu): nothing is
+   *  replayed, and the rest of that finger's contact is swallowed. */
+  hold?(down: PointerEvent): boolean;
   /** Start a one-finger pan anchored where the press landed. */
   beginPan(down: PointerEvent): void;
   /** The canvas, for pointer capture and the hold ring. */
@@ -45,6 +49,9 @@ export interface TouchGateHost {
 export class TouchGate {
   private pending: Pending | null = null;
   private replaying = false;
+  /** A finger whose hold the host took over; its moves and up are
+   *  swallowed until it lifts. */
+  private heldPointer: number | null = null;
 
   constructor(private host: TouchGateHost) {}
 
@@ -53,6 +60,12 @@ export class TouchGate {
    *  touches, and only when nothing is pending. */
   down(e: PointerEvent, landsOnEmpty: () => boolean): boolean {
     if (this.replaying || e.pointerType !== "touch") return false;
+    // A finger whose hold was taken over stays down while another lands:
+    // that is a two-finger gesture, which the touch handlers own.
+    if (this.heldPointer !== null && e.pointerId !== this.heldPointer) {
+      this.heldPointer = null;
+      return true;
+    }
     if (this.pending) {
       // A second finger: the start of a two-finger gesture, which the
       // canvas's touch handlers own. The first press was never handed
@@ -69,6 +82,7 @@ export class TouchGate {
         if (this.pending !== pending) return;
         this.pending = null;
         this.showHoldRing(e.clientX, e.clientY);
+        if (this.host.hold?.(e)) { this.heldPointer = e.pointerId; return; }
         this.release(e);
       }, TOUCH_HOLD_MS),
     };
@@ -80,6 +94,7 @@ export class TouchGate {
    *  travelled far enough becomes a pan, and the move then falls through
    *  so the caller's pan branch applies it. */
   move(e: PointerEvent): boolean {
+    if (this.heldPointer !== null && e.pointerId === this.heldPointer) return true;
     const p = this.pending;
     if (!p || e.pointerId !== p.pointerId) return false;
     const dx = e.clientX - p.down.clientX;
@@ -95,6 +110,10 @@ export class TouchGate {
    *  lifts while still waiting is a tap: its down is delivered now and
    *  the up then falls through to complete it. A cancel is nothing. */
   up(e: PointerEvent): boolean {
+    if (this.heldPointer !== null && e.pointerId === this.heldPointer) {
+      this.heldPointer = null;
+      return true;
+    }
     const p = this.pending;
     if (!p || e.pointerId !== p.pointerId) return false;
     clearTimeout(p.timer);
@@ -107,6 +126,7 @@ export class TouchGate {
   /** Drop a waiting press without delivering it (a multi-touch gesture
    *  took over, or the canvas is going away). */
   cancel(): void {
+    this.heldPointer = null;
     if (!this.pending) return;
     clearTimeout(this.pending.timer);
     this.pending = null;

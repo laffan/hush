@@ -70,6 +70,7 @@ export function createDrawingLayer({
   onTouchPinchStart,
   onTouchPinchMove,
   onTouchPinchEnd,
+  onFingerHold,
 }: {
   container: HTMLElement;
   state: ShimState;
@@ -97,6 +98,9 @@ export function createDrawingLayer({
   onTouchPinchStart?: (mid: { x: number; y: number }, dist: number, angle: number) => void;
   onTouchPinchMove?: (mid: { x: number; y: number }, dist: number, angle: number) => void;
   onTouchPinchEnd?: () => void;
+  /** A finger held still in pen mode, at a client point. True takes the
+   *  hold over (a proof's Split / Grab menu) instead of a marquee. */
+  onFingerHold?: (client: { x: number; y: number }) => boolean;
 }): DrawingLayer {
   // Mutable theme object: we mutate in place on setTheme so the
   // engine's atlas cache and our resolveAutoColor closure pick up new
@@ -225,6 +229,7 @@ export function createDrawingLayer({
     // resume path needs them synchronously inside a pointerdown.
     setEngineTool: (t) => strokeEngine.setTool(t),
     setSelectionEventActive: (a) => selectionBox.current?.setEventActive(a),
+    onFingerHold,
   });
 
   const atlasListeners = new Set<() => void>();

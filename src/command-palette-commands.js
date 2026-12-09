@@ -68,10 +68,14 @@ import {
   canToggleOutlineMode, isOutlineModeOn, toggleOutlineMode,
   canConvertNotebookToOutline, convertNotebookToOutline,
 } from "./outline/outline-commands.js";
+import { getCanvasInstance } from "./notebook/notebook-bridge.js";
 import { buildDeskCommands } from "./command-palette-desk-commands.js";
 import { buildSessionCommands } from "./command-palette-session-commands.js";
 import { buildGoogleCommands } from "./command-palette-google-commands.js";
 import { buildStickyCommands } from "./sticky/sticky-commands.js";
+
+/** True when the notebook in front is a proofread PDF. */
+const isOpenNotebookProof = () => !!getCanvasInstance()?.state?.proof;
 
 /** Resolve the editor view the fold commands should act on: the focused
  *  pane / stack column if one owns the active mode context, else the
@@ -652,11 +656,13 @@ function buildCommands(state) {
       action: (s) => s.emit("notebook-toggle-shelf") },
     { id: "nb-brainstorm", section: "Notebook", label: "Start brainstorm", icon: null, shortcutKey: "shortcutNbBrainstorm", ctx: "notebook",
       action: (s) => s.emit("notebook-toggle-brainstorm") },
+    // No minimap on a proofread notebook (its page rail is the map), so
+    // neither command is offered there.
     { id: "nb-minimap-show", section: "Notebook", label: "Show minimap", icon: null, shortcutKey: null, ctx: "notebook",
-      hiddenIf: (s) => !!s.settings?.minimapVisible,
+      hiddenIf: (s) => !!s.settings?.minimapVisible || isOpenNotebookProof(),
       action: (s) => s.toggleMinimap() },
     { id: "nb-minimap-hide", section: "Notebook", label: "Hide minimap", icon: null, shortcutKey: null, ctx: "notebook",
-      hiddenIf: (s) => !s.settings?.minimapVisible,
+      hiddenIf: (s) => !s.settings?.minimapVisible || isOpenNotebookProof(),
       action: (s) => s.toggleMinimap() },
     { id: "recent-files-show", section: "View", label: "Show Recent Files", icon: null, shortcutKey: null, ctx: "shared",
       hiddenIf: (s) => !!s.settings?.showRecentFiles,

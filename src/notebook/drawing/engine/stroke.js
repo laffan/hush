@@ -122,6 +122,10 @@
  *      selection. A tap still clears (`onFingerTap`). The pen's own
  *      hold-to-lasso (`onLongPress`) is untouched. selection.js #41 is
  *      the same rule for a finger landing while select mode is live.
+ *  42. The held finger's landing point in client px rides
+ *      `onFingerDragSelect` as `client` (null when the hold came from a
+ *      drag rather than a still finger), so the host can open a menu at
+ *      the finger — a proofread notebook's Split / Grab menu.
  *   (Deltas 4 + 5 live in selection.js + gestures.js; #24 in
  *    gestures.js; #26 — the per-stroke streamline cache — in
  *    stroke-render.js; #30 — ImageBitmap tinted atlases, so stamp
@@ -600,9 +604,11 @@ export function createStrokeEngine({
       // Hush delta #41: a finger held still selects — the marquee (or
       // the move of a live selection) a dragged finger used to start.
       if (onFingerPan && onFingerDragSelect && state.fingerHoldPointer === pid) {
+        // Hush delta #42: pass the finger's client point along.
+        const client = state.fingerHoldClient;
         state.fingerHoldPointer = null;
         state.fingerHoldClient = null;
-        onFingerDragSelect({ pointerId: pid, point: anchor });
+        onFingerDragSelect({ pointerId: pid, point: anchor, client });
         return;
       }
       onLongPress && onLongPress({ pointerId: pid, point: anchor });

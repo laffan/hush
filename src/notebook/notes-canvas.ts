@@ -12,6 +12,8 @@ import { createShelfResizer } from "./ui/shelf-resizer";
 import { createTextEditor } from "./ui/text-editor";
 import { createBrainstormInput } from "./ui/brainstorm-input";
 import { createGrabPopup } from "./ui/grab-popup";
+import { createProofHoldMenu } from "./ui/proof-hold-menu";
+import { offerProofHoldMenu } from "./proof-hold";
 import { createProofThumbnails, type ProofThumbnailRail } from "./ui/proof-thumbnails";
 import { createProofScrollWheel, type ProofScrollWheel } from "./ui/proof-scrollwheel";
 import {
@@ -168,7 +170,7 @@ let _lastEraserSubTool: "erase" | "slice" = "erase";
  *  `pencil-bridge.js` listening to the iOS plugin's `double-tap` event.
  *
  *  While the pen isn't the tool in use (Select, Text, …) a double-tap
- *  doesn't toggle: it picks the pen up with the first brush, the way
+ *  doesn't toggle: it picks the pen up with the default brush, the way
  *  reopening a minimized drawing toolbar does (and, with the toolbar
  *  minimized, by reopening it). The next double-tap toggles as above.
  *
@@ -187,7 +189,7 @@ export function toggleNotebookEraser(): void {
       s.setDrawingToolbarMinimized(false);
       return;
     }
-    s.setActiveBrushSlot(0);
+    s.setActiveBrushSlot(s.defaultBrushSlot);
     s.setDrawingSubTool("draw");
     s.tool = "pen";
     s.notify("tool");
@@ -291,6 +293,8 @@ export class NotesCanvas {
   private _drawingLayer: DrawingLayer | null = null;
   private _proofRail: ProofThumbnailRail | null = null;
   private _proofWheel: ProofScrollWheel | null = null;
+  /** The "Split or Grab?" menu a held finger opens on a proof. */
+  private _proofHoldMenu: { el: HTMLElement; destroy(): void } | null = null;
   /** Image ids currently worth holding decoded, or null when the
    *  notebook is small enough to keep every image. See image-budget.ts. */
   private _imageKeep: Set<string> | null = null;
@@ -470,6 +474,8 @@ export class NotesCanvas {
       state: this.state as unknown as import("./drawing/sync-shim").ShimState,
       theme: this.state.theme,
       camera: this.state.camera,
+      // On a proof a held finger asks "Split or Grab?" (proof-hold.ts).
+      onFingerHold: (c) => offerProofHoldMenu(this.state, c.x, c.y),
       onTouchGestureStart: () => {
         // Every burst starts from a clean frame. The pan and pinch
         // handlers below share `touchGestureCamStart` and `touchPinching`,
@@ -647,6 +653,8 @@ export class NotesCanvas {
     container.appendChild(createHighlightColorPicker(this.state));
     container.appendChild(createBrainstormInput(this.state));
     container.appendChild(createGrabPopup(this.state));
+    this._proofHoldMenu = createProofHoldMenu(this.state);
+    container.appendChild(this._proofHoldMenu.el);
     container.appendChild(createReorderBanner(this.state));
     const bottomToolbar = createToolbar(this.state);
     container.appendChild(bottomToolbar);
@@ -910,8 +918,13 @@ export class NotesCanvas {
    *  dark canvas, where multiply would swallow the ink. The `brushSlots`
    *  notify is what makes the active slot re-resolve — it is not a
    *  content key, so it can't mark the notebook dirty. */
-  private applyProofDrawingDefaults(): void {
+  private applyProofDrawingDefaults(resetSlot = true): void {
     this._drawingLayer?.setHighlightBlendDefault(!!this.state.proof);
+    // A proof opens on the red pen; anything else on the first slot.
+    // A mirror of the same file passes false unless it turned the
+    // canvas into (or out of) a proof, so a sync pull never takes the
+    // pen the reader picked out of their hand.
+    if (resetSlot) this.state.setActiveBrushSlot(this.state.defaultBrushSlot);
     this.state.notify("brushSlots");
   }
 
@@ -1007,9 +1020,10 @@ export class NotesCanvas {
     this.state.shapes = snapshot.shapes.map((s) => s.layerId ? s : ({ ...s, layerId: topLayerId }));
     if (snapshot.splits) this.state.splits = snapshot.splits.slice();
     if (snapshot.proof !== undefined) {
+      const wasProof = !!this.state.proof;
       this.state.proof = snapshot.proof;
       this.state.applyProofTextDefaults();
-      this.applyProofDrawingDefaults();
+      this.applyProofDrawingDefaults(wasProof !== !!snapshot.proof);
     }
     if (snapshot.flowEdges) this.state.flowchart.deserialize(snapshot.flowEdges);
     // Keep whatever part of the selection survived the mirror.
@@ -1119,6 +1133,7 @@ export class NotesCanvas {
     if (this._drawingLayer) { this._drawingLayer.destroy(); this._drawingLayer = null; }
     if (this._proofRail) { this._proofRail.destroy(); this._proofRail = null; }
     if (this._proofWheel) { this._proofWheel.destroy(); this._proofWheel = null; }
+    if (this._proofHoldMenu) { this._proofHoldMenu.destroy(); this._proofHoldMenu = null; }
     if (this._shelfResizer) { this._shelfResizer.remove(); this._shelfResizer = null; }
     this.container.innerHTML = "";
     if (this._boxObserver) { this._boxObserver.disconnect(); this._boxObserver = null; }

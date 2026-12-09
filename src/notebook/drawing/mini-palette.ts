@@ -66,7 +66,10 @@ export function createMiniPalette(opts: {
       position: "absolute",
       display: "none",
       flexDirection: "row",
-      zIndex: "86", // toolbar band — under floating panes (90)
+      // Toolbar band, one above the bar's drag handle (86) so a press on
+      // the size number is never taken for a toolbar drag; under
+      // floating panes (90).
+      zIndex: "87",
       userSelect: "none",
       overflow: "hidden",
       boxShadow: "0 2px 6px rgba(0,0,0,0.18)",

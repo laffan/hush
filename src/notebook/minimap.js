@@ -1,7 +1,8 @@
 /**
  * Notebook minimap — floating widget anchored bottom-right of the
  * canvas. Notebooks-only, opt-in via `settings.minimapVisible` (toggle
- * via the command palette: "Show minimap" / "Hide minimap").
+ * via the command palette: "Show minimap" / "Hide minimap"). Never on a
+ * proofread notebook: the page rail is that notebook's map.
  *
  * The widget shows a snapshot of the open notebook with three overlays:
  *   1. Pane rectangles — one per persisted pane whose ownerContext is
@@ -109,6 +110,9 @@ function buildDom() {
   const host = pickHost();
   _container = document.createElement("div");
   _container.className = "notebook-minimap";
+  // Hidden until the first paint has ruled out a proofread notebook,
+  // so a proof doesn't flash an empty minimap before it stands down.
+  _container.style.visibility = "hidden";
 
   const body = document.createElement("div");
   body.className = "notebook-minimap-body";
@@ -187,11 +191,22 @@ async function loadAndPaintSnapshot(token) {
   if (token !== _renderToken) return;
 
   try {
-    const [{ renderNotebookSnapshotThumbnail }, { getCanvasInstance }] = await Promise.all([
+    const [{ renderNotebookSnapshotThumbnail }, { getCanvasInstance }, { decodeNotebookContent }] = await Promise.all([
       import("../sidebar/notebook-snapshot-preview.js"),
       import("./notebook-bridge.js"),
+      import("./notebook-content.ts"),
     ]);
     const live = getCanvasInstance();
+    // A proofread notebook has its own map — the page rail — so the
+    // minimap stands down there. The saved envelope decides: at
+    // `notebook-open` the live canvas can still hold the previous file.
+    // The live canvas is the fallback where there is no file to read.
+    const isProof = content ? !!decodeNotebookContent(content)?.proof : !!live?.state?.proof;
+    if (isProof) {
+      if (token === _renderToken) unmountMinimap();
+      return;
+    }
+    if (_container) _container.style.visibility = "";
     const result = renderNotebookSnapshotThumbnail(_canvas, content, live, { faintConnections: true }); // connections only, no arrowheads
     _canvas._snapshotCamera = result?.camera || null;
     _canvas._snapshotCssW = _canvas.clientWidth || _canvas.getBoundingClientRect().width;

@@ -135,12 +135,14 @@ export function createDrawingToolPanel(
   if (selectBtn) bottomToolbar.insertBefore(lassoBtn, selectBtn.nextSibling);
   else bottomToolbar.appendChild(lassoBtn);
 
-  // ----- Drag handle (thin strip on the canvas-facing edge) ----------
-  // Replaces the previous end-cap pill. The strip spans the bar's main
-  // axis and sits flush against the edge that faces the canvas — bottom
-  // edge for a top-pinned bar, top edge for a bottom-pinned bar, right
-  // edge for a left-pinned (vertical) bar. The visible grabber is a
-  // short rounded bar centered inside the strip.
+  // ----- Drag handle (the grip on the canvas-facing edge) -----------
+  // Sits flush against the edge that faces the canvas — bottom edge for
+  // a top-pinned bar, top edge for a bottom-pinned bar, right edge for a
+  // left-pinned (vertical) bar — centred on the bar, and only as long as
+  // its visible grip plus a margin (DRAG_HANDLE_LENGTH). It used to span
+  // the whole edge, which is also the edge the quick-edit strip
+  // (mini-palette.ts) hangs from: pressing the strip's size number to
+  // drag it picked up the toolbar instead.
 
   const dragTab = document.createElement("button") as HTMLButtonElement;
   applyTooltip(dragTab, "Drag toolbar");
@@ -483,6 +485,8 @@ export function createDrawingToolPanel(
   }
 
   const DRAG_STRIP_THICKNESS = 14;
+  /** Main-axis length of the handle: the 36 px grip and a margin. */
+  const DRAG_HANDLE_LENGTH = 64;
 
   function styleDragTab(vertical: boolean): void {
     if (vertical) {
@@ -628,16 +632,18 @@ export function createDrawingToolPanel(
       const pos = state.drawingToolbarPosition;
       if (vertical) {
         // Vertical bar pinned to the left edge → handle on right edge.
+        const len = Math.min(DRAG_HANDLE_LENGTH, tbH);
         dragTab.style.left = (tbLeft + tbW) + "px";
-        dragTab.style.top = tbTop + "px";
+        dragTab.style.top = (tbTop + (tbH - len) / 2) + "px";
         dragTab.style.width = `${DRAG_STRIP_THICKNESS}px`;
-        dragTab.style.height = `${tbH}px`;
+        dragTab.style.height = `${len}px`;
       } else {
         // Horizontal bar — handle on the canvas-facing edge.
         // `top` and `custom` face the canvas downward; `bottom` upward.
         const onBottomEdge = pos !== "bottom";
-        dragTab.style.left = tbLeft + "px";
-        dragTab.style.width = `${tbW}px`;
+        const len = Math.min(DRAG_HANDLE_LENGTH, tbW);
+        dragTab.style.left = (tbLeft + (tbW - len) / 2) + "px";
+        dragTab.style.width = `${len}px`;
         dragTab.style.height = `${DRAG_STRIP_THICKNESS}px`;
         dragTab.style.top = (onBottomEdge ? (tbTop + tbH) : (tbTop - DRAG_STRIP_THICKNESS)) + "px";
       }
