@@ -128,34 +128,11 @@ function geometryDiff(prev, next) {
   return Object.keys(out).length ? out : null;
 }
 
-/** How this page came to be loaded. On iPadOS this is how a return to
- *  the app that showed the splash is told apart:
- *
- *   - `"reload"` — the app process survived but iPadOS killed the
- *     WKWebView's content process while it was in the background, and
- *     Tauri's default termination handler (tauri-runtime-wry) reloaded
- *     the page. Only the webview half of a launch re-ran.
- *   - `"navigate"` — a cold launch: the whole app was gone (or this is
- *     a fresh window), and the native half of the launch ran too.
- *
- *  The two have different fixes — the first is about the web process's
- *  footprint while hidden, the second about the app's — so the boot
- *  snapshot carries it. */
-export function pageLoadKind() {
-  try {
-    const entry = performance.getEntriesByType?.("navigation")?.[0];
-    return entry?.type || null;
-  } catch (_) {
-    return null;
-  }
-}
-
 /** The environment that doesn't change while the window is alive. */
 function staticEnvironment() {
   const nav = typeof navigator !== "undefined" ? navigator : {};
   return {
     label: _label,
-    pageLoad: pageLoadKind(),
     userAgent: (nav.userAgent || "").slice(0, 180),
     platform: nav.platform || "",
     maxTouchPoints: typeof nav.maxTouchPoints === "number" ? nav.maxTouchPoints : null,
