@@ -356,8 +356,12 @@
   padding: 5px 8px;
   border-radius: 7px;
   background: var(--theme-bg, #fff);
-  color: var(--theme-fg, #333);
-  border: 1px solid var(--theme-border, rgba(0, 0, 0, 0.15));
+  /* `--fg` and `--panel-border`, which theme-colors.js sets beside
+     `--theme-bg`. This read `--theme-fg` / `--theme-border`, which
+     nothing sets, so the fallbacks — dark text — held in dark mode and
+     the typed text sat invisible on the dark bar. */
+  color: var(--fg, #333);
+  border: 1px solid var(--panel-border, rgba(0, 0, 0, 0.15));
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   font-family: var(--ui-font-family);
   font-size: 13px;
@@ -380,7 +384,7 @@
    stage rather than a second search field. */
 .quick-find-replace-row {
   padding-top: 5px;
-  border-top: 1px solid var(--theme-border, rgba(0, 0, 0, 0.12));
+  border-top: 1px solid var(--panel-border, rgba(0, 0, 0, 0.12));
 }
 
 .quick-find-twirl {
@@ -412,7 +416,7 @@
      input does, Confirm sits against the row's right edge. */
   margin-left: auto;
   flex: 0 0 auto;
-  border: 1px solid var(--theme-border, rgba(0, 0, 0, 0.15));
+  border: 1px solid var(--panel-border, rgba(0, 0, 0, 0.15));
   border-radius: 5px;
   background: rgba(128, 128, 128, 0.1);
   color: inherit;
@@ -440,7 +444,7 @@
 }
 
 .quick-find-input::placeholder {
-  color: var(--theme-fg, #333);
+  color: var(--fg, #333);
   opacity: 0.45;
 }
 

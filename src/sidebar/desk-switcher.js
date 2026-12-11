@@ -18,6 +18,7 @@ import { isDesktopTauri } from "../command-palette-helpers.js";
 import { chevronSvg } from "../ui/chevron.js";
 import { customIconSvg, deskIconName, deskShowsName } from "../ui/custom-icons.js";
 import { deskLayout, commitDeskLayout, addDeskSection, renameDeskSection, deleteDeskSection } from "../state/desk-sections.js";
+import { createDragGhost, createDropLine } from "./desk-drag-ghost.js";
 
 let _state = null;
 let _container = null;
@@ -357,10 +358,12 @@ async function onPopoverClick(ev, popover) {
 }
 
 /** Wire pointer-drag reordering off the per-row drag handles — desks
- *  and section headings alike. Reorders the rows in place during the
- *  drag, then commits the new order through `commitDeskLayout` on
- *  pointer-up (desk order plus each heading's place; its desks-changed
- *  rebuilds the popover body in the committed order). */
+ *  and section headings alike. The rows stay put during the drag: a
+ *  ghost of what is moving rides the cursor and a line marks where it
+ *  will land (desk-drag-ghost.js, the file sidebar's look). The drop
+ *  moves the rows and commits the new order through `commitDeskLayout`
+ *  (desk order plus each heading's place; its desks-changed rebuilds the
+ *  popover body in the committed order). Escape cancels. */
 function attachReorder(popover) {
   popover.addEventListener("pointerdown", (e) => {
     const handle = e.target.closest(".desk-switcher-drag-handle");
@@ -371,7 +374,7 @@ function attachReorder(popover) {
     if (popover.querySelector(".desk-switcher-rename-input")) return;
     e.preventDefault();
     e.stopPropagation();
-    startRowDrag(popover, row);
+    startRowDrag(popover, row, e);
   });
 }
 
@@ -384,52 +387,86 @@ function dragGroup(rows, row) {
   return group;
 }
 
-function startRowDrag(popover, row) {
+function startRowDrag(popover, row, e) {
   const body = row.parentElement;
   if (!body) return;
   const dataRows = () => [...body.querySelectorAll(".desk-switcher-row[data-desk-id], .desk-switcher-section")];
-  const group = dragGroup(dataRows(), row);
+  const rows = dataRows();
+  const group = dragGroup(rows, row);
   const isSection = !!row.dataset.sectionId;
   group.forEach((r) => r.classList.add("dragging"));
-  const place = (before) => {
-    const addRow = body.querySelector(".desk-switcher-add");
-    for (const r of group) {
-      if (before) body.insertBefore(r, before);
-      else if (addRow) body.insertBefore(r, addRow);
-      else body.appendChild(r);
-    }
+  const name = row.querySelector(".desk-switcher-row-name")?.textContent?.trim() || "";
+  const carried = group.length - 1;
+  const ghost = createDragGhost(
+    isSection && carried ? `${name} + ${carried} desk${carried === 1 ? "" : "s"}` : name,
+    row.getBoundingClientRect().width, e,
+  );
+  const line = createDropLine();
+  const others = rows.filter((r) => !group.includes(r));
+  const afterGroup = rows[rows.indexOf(group[group.length - 1]) + 1] || null;
+  // Where the drop lands: before this row, or null for the end. undefined
+  // until the pointer has said; then the last answer stands in a gap.
+  let target;
+  const noop = (before) => before === group[0] || before === afterGroup;
+  const showLine = () => {
+    if (target === undefined || noop(target)) { line.hide(); return; }
+    const box = body.getBoundingClientRect();
+    const last = others[others.length - 1];
+    const y = target ? target.getBoundingClientRect().top : (last ? last.getBoundingClientRect().bottom : box.top);
+    line.show(box.left + 6, y, box.width - 12);
   };
-  const onMove = (e) => {
+  const onMove = (ev) => {
+    ghost.move(ev);
     // A heading only lands at another heading (or the end): dropped among
     // another heading's desks, it would take the desks below the drop
     // point as its own.
-    const target = dataRows().find((r) => {
-      if (group.includes(r)) return false;
+    const hit = others.find((r) => {
       if (isSection && !r.dataset.sectionId) return false;
       const rect = r.getBoundingClientRect();
-      return e.clientY < rect.top + rect.height / 2;
+      return ev.clientY < rect.top + rect.height / 2;
     });
-    if (target) { place(target); return; }
-    if (isSection) {
-      // Go to the end only once the pointer is past the last row, so a
-      // short drag inside the last section doesn't throw the group down.
-      const others = dataRows().filter((r) => !group.includes(r));
+    if (hit) target = hit;
+    else if (!isSection) target = null;
+    else {
+      // The end only once the pointer is past the last row, so a short
+      // drag inside the last section doesn't throw the group down.
       const last = others[others.length - 1];
-      if (last && e.clientY < last.getBoundingClientRect().bottom) return;
+      if (!last || ev.clientY >= last.getBoundingClientRect().bottom) target = null;
     }
-    place(null);
+    showLine();
   };
-  const onUp = () => {
+  const finish = (commit) => {
     group.forEach((r) => r.classList.remove("dragging"));
+    ghost.remove();
+    line.remove();
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey, true);
+    if (!commit || target === undefined || noop(target)) return;
+    const addRow = body.querySelector(".desk-switcher-add");
+    for (const r of group) {
+      if (target) body.insertBefore(r, target);
+      else if (addRow) body.insertBefore(r, addRow);
+      else body.appendChild(r);
+    }
     const items = dataRows().map((r) => (r.dataset.sectionId
       ? { kind: "section", id: r.dataset.sectionId }
       : { kind: "desk", id: r.dataset.deskId }));
     if (_state) void commitDeskLayout(_state, items);
   };
+  const onUp = () => finish(true);
+  const onCancel = () => finish(false);
+  const onKey = (ev) => {
+    if (ev.key !== "Escape") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    finish(false);
+  };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKey, true);
 }
 
 /** Put a name field over the row `selector` finds; `rename(name)`

@@ -159,3 +159,23 @@ body.sl-drag-pending {
   background: var(--fg);
   opacity: 0.6;
 }
+
+/* The drop line a desk drag shows (sidebar/desk-drag-ghost.js) — the
+   same 2 px rule as `.sl-drop-indicator`, laid over the rows at fixed
+   coordinates instead of between them, so it never moves what the
+   pointer is measured against. Above the ghost's own layer. */
+.desk-drag-drop-line {
+  position: fixed;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fg);
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 1001;
+}
+.desk-drag-drop-line.vertical {
+  width: 2px;
+}
+.desk-drag-drop-line[hidden] {
+  display: none;
+}

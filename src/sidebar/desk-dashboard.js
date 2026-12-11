@@ -45,6 +45,7 @@ import { multiWindowAvailable, openDeskInNewWindow } from "../multi-window.js";
 import { mountDashboardRecents } from "./desk-dashboard-recents.js";
 import { wireDashboardResize } from "./desk-dashboard-resize.js";
 import { wireDashboardKeys } from "./desk-dashboard-keys.js";
+import { createDragGhost } from "./desk-drag-ghost.js";
 
 /** How many recently edited files a card lists. */
 const RECENT_COUNT = 5;
@@ -380,7 +381,8 @@ function wireNames(state, grid, settle) {
 }
 
 /** Drag a card — or a section bar — by its grip into a new place in the
- *  grid. Everything stays put while it moves; a rule in the gap before
+ *  grid. Everything stays put while it moves; a label of it rides the
+ *  cursor, and a rule in the gap before
  *  or after the card or bar under the pointer shows where it will land
  *  (none while the drop would leave it where it is). The drop moves the
  *  element and commits the whole order through `commitDeskLayout`,
@@ -399,9 +401,15 @@ function wireReorder(state, grid, setDragging) {
     marker.className = "desk-dash-drop";
     marker.hidden = true;
     grid.appendChild(marker);
+    // A label of what is moving rides the cursor (desk-drag-ghost.js).
+    const label = card.classList.contains("desk-dash-section")
+      ? card.querySelector(".desk-dash-section-name")?.value
+      : card.querySelector(".desk-dash-name")?.textContent;
+    const ghost = createDragGhost((label || "").trim() || "Desk", Math.min(240, card.getBoundingClientRect().width), e);
     let target = null; // { card, before }
 
     const onMove = (me) => {
+      ghost.move(me);
       const cards = [...grid.querySelectorAll(ITEMS)];
       const over = cards.find((c) => {
         const r = c.getBoundingClientRect();
@@ -429,6 +437,7 @@ function wireReorder(state, grid, setDragging) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       marker.remove();
+      ghost.remove();
       card.classList.remove("dragging");
       grid.classList.remove("reordering");
       if (target) grid.insertBefore(card, target.before ? target.card : target.card.nextSibling);
