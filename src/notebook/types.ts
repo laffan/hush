@@ -405,7 +405,16 @@ export interface ProofPage {
    *  the page they came from without consulting the live shapes. */
   width: number;
   thumbDataUrl: string;
+  /** The source PDF's 1-based page number (proofs baked before this
+   *  field existed carry none). */
+  sourcePage?: number;
+  /** The page's words, `[text, x, y, w, h]`, the box in ten-thousandths
+   *  of the page's width / height from its top-left (pdf-proof-words.js).
+   *  Absent on proofs baked before click-to-find existed. */
+  words?: ProofWord[];
 }
+
+export type ProofWord = [string, number, number, number, number];
 
 /** Proofread metadata carried by a notebook created from a PDF. Its
  *  presence is what puts the canvas in proofread mode (the page

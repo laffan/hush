@@ -241,6 +241,25 @@ body.notebook-proof-rail-resizing * {
   cursor: ew-resize !important;
 }
 
+/* The rail's drag header (proof-rail-float.ts): a short horizontal grip
+   in the rail's border colour, lit like the resize grip on hover. */
+.notebook-proof-rail-header-grip {
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--proof-rail-border, currentColor);
+  transition: background 0.15s, opacity 0.15s;
+  pointer-events: none;
+}
+.notebook-proof-rail-header:hover .notebook-proof-rail-header-grip {
+  background: currentColor;
+  opacity: 0.6;
+}
+body.notebook-proof-rail-moving,
+body.notebook-proof-rail-moving * {
+  cursor: grabbing !important;
+}
+
 /* Responsive compaction — when the bar can't fit at full size in the
    visible canvas, every interactive child shrinks to ~75% and the bar
    wraps to two rows. Triggered by toolbar.ts (.notebook-toolbar-compact

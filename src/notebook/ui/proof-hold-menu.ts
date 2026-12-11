@@ -1,5 +1,5 @@
 /**
- * The "Split or Grab?" menu a held finger opens on a proofread notebook
+ * The "Split, Grab or Find?" menu a held finger opens on a proofread notebook
  * (see proof-hold.ts). A small pill just above the finger, so the hand
  * doesn't cover it; it reads `state.proofHoldMenu` and nothing else.
  *
@@ -17,7 +17,7 @@ import { chooseProofHoldAction, dismissProofHoldMenu } from "../proof-hold";
 const LIFT = 56;
 
 export function createProofHoldMenu(state: DrawingState): { el: HTMLElement; destroy(): void } {
-  const mkBtn = (text: string, kind: "split" | "grab") => {
+  const mkBtn = (text: string, kind: "split" | "grab" | "find") => {
     const btn = h("button", {
       text,
       style: {
@@ -37,7 +37,9 @@ export function createProofHoldMenu(state: DrawingState): { el: HTMLElement; des
 
   const splitBtn = mkBtn("Split", "split");
   const grabBtn = mkBtn("Grab", "grab");
-  const divider = h("span", { style: { width: "1px", alignSelf: "stretch", margin: "6px 0" } });
+  const findBtn = mkBtn("Find", "find");
+  const mkDivider = () => h("span", { style: { width: "1px", alignSelf: "stretch", margin: "6px 0" } });
+  const dividers = [mkDivider(), mkDivider()];
 
   const root = h("div", {
     style: {
@@ -47,7 +49,7 @@ export function createProofHoldMenu(state: DrawingState): { el: HTMLElement; des
       webkitUserSelect: "none", backdropFilter: "blur(8px)",
       fontFamily: "var(--ui-font-family)", transform: "translate(-50%, -100%)",
     },
-    children: [splitBtn, divider, grabBtn],
+    children: [splitBtn, dividers[0], grabBtn, dividers[1], findBtn],
   });
   root.classList.add("notebook-proof-hold-menu");
   root.setAttribute("role", "menu");
@@ -82,9 +84,9 @@ export function createProofHoldMenu(state: DrawingState): { el: HTMLElement; des
     root.style.background = theme.uiBackground;
     root.style.color = theme.foreground;
     root.style.border = `1px solid ${theme.uiBorder}`;
-    divider.style.background = theme.uiBorder;
+    for (const d of dividers) d.style.background = theme.uiBorder;
     // Anchored by its bottom centre (the transform), kept on screen.
-    const x = Math.max(70, Math.min(box.width - 70, m.client.x - box.left));
+    const x = Math.max(100, Math.min(box.width - 100, m.client.x - box.left));
     const y = Math.max(56, m.client.y - box.top - LIFT);
     root.style.left = `${x}px`;
     root.style.top = `${y}px`;

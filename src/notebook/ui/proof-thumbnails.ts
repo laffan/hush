@@ -32,6 +32,10 @@
  * width), so with the shelf closed the rail sits inboard of its 24 px
  * grip and is fully visible; opening the shelf pushes the rail left
  * rather than burying it.
+ *
+ * Its shallow header drags it off that edge to float, where it resizes
+ * like a pane, and dragging it back over the edge docks it again
+ * (`proof-rail-float.ts`).
  */
 
 import type { DrawingState } from "../state";
@@ -39,6 +43,7 @@ import type { ImageShape } from "../types";
 import { makeProofPageLookup, proofThumbDataUrl } from "../proof-pages";
 import { h } from "./dom-helpers";
 import { type RailSegment, drawProofRailInk, railToWorld } from "./proof-rail-ink";
+import { createRailFloat } from "./proof-rail-float";
 
 export const RAIL_MIN_WIDTH = 60;
 export const RAIL_MAX_WIDTH = 300;
@@ -172,6 +177,18 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
   });
   root.classList.add("notebook-proof-rail");
 
+  // The header that drags the rail off the edge to float, and its float
+  // geometry (proof-rail-float.ts). Docked, `width` is the rail's width;
+  // floating, the floating box's width wins.
+  const float = createRailFloat({
+    state, root, dockedResizer: resizer,
+    dockedWidth: () => width,
+    relayout: (w) => { root.style.width = `${w}px`; layout(collectPieces(state)); },
+    onDock: () => { lastRight = -1; lastTop = ""; lastBottom = ""; lastSkin = ""; applyWidth(); update(); },
+  });
+  root.insertBefore(float.header, scroller);
+  const curWidth = () => float.floatWidth() ?? width;
+
   let width = clampWidth(readSavedWidth());
   let cells: { el: HTMLElement; piece: Piece }[] = [];
   let structureKey = "";
@@ -188,7 +205,7 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
 
   // ── layout ──
 
-  function contentWidth() { return Math.max(20, width - RAIL_PAD * 2); }
+  function contentWidth() { return Math.max(20, curWidth() - RAIL_PAD * 2); }
 
   /** World width the rail maps onto its content width — the widest page,
    *  so a document of mixed page sizes stays to scale against itself
@@ -426,7 +443,7 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
   }
 
   function applyWidth() {
-    root.style.width = `${width}px`;
+    root.style.width = `${curWidth()}px`;
     const pieces = collectPieces(state);
     layout(pieces);
   }
@@ -482,7 +499,7 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
     const pieces = collectPieces(state);
     if (!pieces.length) { root.style.display = "none"; return; }
     root.style.display = "flex";
-    root.style.width = `${width}px`;
+    root.style.width = `${curWidth()}px`;
 
     // Structure = which pieces exist. Geometry = where they are. They
     // change on completely different clocks: structure only when a cut
@@ -532,12 +549,16 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
     // `rightInset` is the canvas-right-edge → shelf-left-edge distance,
     // measured live by the canvas controller, so it already folds in the
     // safe-area inset and any right-docked pane.
-    const right = Math.max(0, state.rightInset || 0);
-    if (right !== lastRight) {
-      lastRight = right;
-      root.style.right = `${right}px`;
+    if (float.isFloating()) {
+      float.place();
+    } else {
+      const right = Math.max(0, state.rightInset || 0);
+      if (right !== lastRight) {
+        lastRight = right;
+        root.style.right = `${right}px`;
+      }
+      applyPlacement();
     }
-    applyPlacement();
     syncActive();
   }
 
@@ -571,6 +592,7 @@ export function createProofThumbnails(state: DrawingState): ProofThumbnailRail {
     root,
     destroy() {
       state.removeEventListener("change", onChange);
+      float.destroy();
       if (inkTimer) { clearTimeout(inkTimer); inkTimer = null; }
       if (tweenRaf) { cancelAnimationFrame(tweenRaf); tweenRaf = 0; }
       // A rail torn down mid-drag would otherwise leave the whole app

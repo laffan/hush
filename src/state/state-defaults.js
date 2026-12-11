@@ -100,6 +100,9 @@ export function createDefaultSettings() {
     // its host box's top-left. null = never moved (default corner).
     notebookProofWheelX: null,
     notebookProofWheelY: null,
+    // The page rail dragged off its edge to float: { x, y, w, h } in px
+    // from its host box's top-left. null = docked down the right edge.
+    notebookProofRailFloat: null,
     // App-wide saved text-style presets for notebook text shapes.
     // Each entry: { id, color, backgroundColor, fontSize }.
     notebookTextStyles: [],
@@ -479,6 +482,9 @@ export function createDefaultSettings() {
     // Spellcheck (spellbook crate, en_US Hunspell). Persisted because
     // load is ~10 ms — no cold-start penalty worth deferring.
     spellcheckMode: false,
+    // Words Spellcheck never flags, lower-cased (the popover's Ignore;
+    // Settings > Proofread > Ignored Words).
+    spellcheckIgnoredWords: [],
     // The system's own spelling / grammar underlines in doc surfaces
     // (editor/system-text-checks.js). Stood down while Spellcheck or
     // Proofread mode is on, so two sets of underlines never overlap.

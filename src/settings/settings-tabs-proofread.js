@@ -82,6 +82,43 @@ function descriptionFor(rule) {
   return RULE_DESCRIPTIONS[rule] || humanizeRuleName(rule);
 }
 
+function ignoredWordsHtml(settings) {
+  const words = Array.isArray(settings.spellcheckIgnoredWords) ? settings.spellcheckIgnoredWords : [];
+  if (!words.length) return `<p class="settings-help">No ignored words.</p>`;
+  return words.map((w) => `
+        <div class="settings-row proofread-ignore-row">
+          <span class="proofread-ignore-word">${escHtml(w)}</span>
+          <button type="button" class="proofread-ignore-remove" data-word="${escAttr(w)}" title="Stop ignoring">Remove</button>
+        </div>`).join("");
+}
+
+/** Wire the Ignored Words section: add from the field (Enter or Add),
+ *  remove from each row. Saves `spellcheckIgnoredWords`, lower-cased and
+ *  sorted, and re-renders the tab so the list shows the change. */
+function bindIgnoredWords(saveSetting, settings, rerender) {
+  const current = () => (Array.isArray(settings.spellcheckIgnoredWords) ? settings.spellcheckIgnoredWords : []);
+  const save = async (next) => {
+    settings.spellcheckIgnoredWords = next;
+    await saveSetting("spellcheckIgnoredWords", next);
+    rerender();
+  };
+  const input = document.getElementById("proofread-ignore-input");
+  const add = () => {
+    const words = String(input?.value || "").split(/[\s,]+/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+    if (!words.length) return;
+    const next = Array.from(new Set([...current(), ...words])).sort();
+    void save(next);
+  };
+  document.getElementById("proofread-ignore-add-btn")?.addEventListener("click", add);
+  input?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+  document.querySelectorAll(".proofread-ignore-remove").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const word = btn.dataset.word;
+      void save(current().filter((w) => w !== word));
+    });
+  });
+}
+
 export function renderProofreadTab(settings) {
   const disabled = new Set(settings.proofreadDisabledRules || []);
   const rules = _cachedRules || [];
@@ -128,6 +165,20 @@ export function renderProofreadTab(settings) {
       </p>
     </div>
     <div class="settings-section">
+      <h2>Ignored Words</h2>
+      <p class="settings-help">
+        Words Spellcheck never underlines. Add one here, or choose
+        <em>Ignore</em> in the menu a flagged word opens.
+      </p>
+      <div class="settings-row proofread-ignore-add">
+        <input type="text" id="proofread-ignore-input" placeholder="Add a word" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button type="button" id="proofread-ignore-add-btn">Add</button>
+      </div>
+      <div class="proofread-ignore-list">
+        ${ignoredWordsHtml(settings)}
+      </div>
+    </div>
+    <div class="settings-section">
       <h2>Grammar rules</h2>
       <p class="settings-help">
         Toggle individual harper rules. Unchecked rules are skipped on
@@ -149,6 +200,7 @@ export async function bindProofreadTab(saveSetting, settings, rerender) {
       saveSetting("systemTextChecks", systemChecks.checked);
     });
   }
+  bindIgnoredWords(saveSetting, settings, rerender);
   if (!_cachedRules) {
     await fetchRules();
     rerender();

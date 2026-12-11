@@ -20,6 +20,7 @@
  * the replace dispatch.
  */
 
+import { EditorView } from "@codemirror/view";
 import { setFindHighlights, clearFindHighlights } from "../editor/find-decorations.js";
 import { getCanvasInstance } from "../notebook/notebook-bridge.js";
 import { escHtml } from "./find-panel-search.js";
@@ -316,7 +317,8 @@ export function createFindPanel(container, state, onClose, opts = {}) {
     if (!view) return;
     view.dispatch({
       selection: { anchor: match.from, head: match.to },
-      scrollIntoView: true,
+      effects: EditorView.scrollIntoView(match.from, { y: "center" }),
+      userEvent: "select.search",
     });
   }
 

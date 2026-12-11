@@ -11,6 +11,11 @@
  *     dictionary's suggestions, click one to replace the word in place.
  *
  * Doc-only, like Proofread; notebooks pass through unchanged.
+ *
+ * Ignored words (`settings.spellcheckIgnoredWords`, lower-cased) are
+ * dropped at decoration time rather than sent to the dictionary, so a
+ * word ignored from the popover or removed in Settings > Proofread >
+ * Ignored Words repaints at once without a fresh check.
  */
 import { ViewPlugin, Decoration, EditorView } from "@codemirror/view";
 import { RangeSetBuilder, Annotation } from "@codemirror/state";
@@ -21,6 +26,23 @@ const DEBOUNCE_MS = 600;
 const IS_TAURI = typeof window !== "undefined" && window.__TAURI_INTERNALS__;
 
 const _viewState = new WeakMap();
+
+/** The ignore list as a lower-cased set. */
+function ignoredWords(stateRef) {
+  const list = stateRef?.settings?.spellcheckIgnoredWords;
+  return new Set(Array.isArray(list) ? list.map((w) => String(w).toLowerCase()) : []);
+}
+
+/** Add `word` to the ignore list (no-op if it's already there). */
+export async function ignoreSpellingWord(stateRef, word) {
+  const w = String(word || "").trim().toLowerCase();
+  if (!w || !stateRef?.updateSettings) return;
+  const list = Array.isArray(stateRef.settings?.spellcheckIgnoredWords)
+    ? stateRef.settings.spellcheckIgnoredWords : [];
+  if (list.some((x) => String(x).toLowerCase() === w)) return;
+  // updateSettings emits settings-changed, which repaints every editor.
+  await stateRef.updateSettings({ spellcheckIgnoredWords: [...list, w].sort() });
+}
 
 async function runSpellCheck(text) {
   if (!IS_TAURI) return [];
@@ -46,7 +68,12 @@ async function fetchSuggestions(word) {
   }
 }
 
+/** The app state the click handler's Ignore row writes through (set by
+ *  the first plugin created — there is one app state per window). */
+let _stateForIgnore = null;
+
 export function createSpellcheckPlugin(stateRef) {
+  if (!_stateForIgnore) _stateForIgnore = stateRef;
   return ViewPlugin.fromClass(
     class {
       constructor(view) {
@@ -55,11 +82,21 @@ export function createSpellcheckPlugin(stateRef) {
         this._timer = null;
         _viewState.set(view, { issues: [], lastText: null, runId: 0 });
         this.decorations = Decoration.none;
+        // A change to the ignore list repaints without a fresh check.
+        this._ignoreKey = JSON.stringify(stateRef.settings?.spellcheckIgnoredWords || []);
+        this._onSettings = () => {
+          const key = JSON.stringify(stateRef.settings?.spellcheckIgnoredWords || []);
+          if (key === this._ignoreKey) return;
+          this._ignoreKey = key;
+          try { this.view.dispatch({ annotations: spellcheckRedecorate.of(true) }); } catch (_) { /* destroyed */ }
+        };
+        stateRef.on?.("settings-changed", this._onSettings);
         if (stateRef.spellcheckMode && view.hasFocus) this.runCheckNow();
       }
 
       destroy() {
         if (this._timer) clearTimeout(this._timer);
+        stateRef.off?.("settings-changed", this._onSettings);
         _viewState.delete(this.view);
       }
 
@@ -157,9 +194,11 @@ export function createSpellcheckPlugin(stateRef) {
         if (!s || !s.issues.length) return Decoration.none;
         const docLen = this.view.state.doc.length;
         const builder = new RangeSetBuilder();
+        const ignored = ignoredWords(stateRef);
         const sorted = [...s.issues].sort((a, b) => a.from - b.from);
         for (const issue of sorted) {
           if (issue.from < 0 || issue.to > docLen || issue.from >= issue.to) continue;
+          if (issue.word && ignored.has(String(issue.word).toLowerCase())) continue;
           builder.add(
             issue.from,
             issue.to,
@@ -243,7 +282,25 @@ function applySpellReplacement(view, issue, replacement) {
   } catch (_) { /* view destroyed */ }
 }
 
-async function openSpellPopover(view, issue, anchorX, anchorY) {
+/** A popover row that acts on `pointerdown` (see the suggestion rows
+ *  below for why) and on keyboard activation. */
+function popoverButton(className, label, act) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = className;
+  row.textContent = label;
+  const commit = () => {
+    _popoverPressedAt = Date.now();
+    _swallowMouseUntil = Date.now() + POPOVER_PRESS_MS;
+    act();
+    closeSpellPopover();
+  };
+  row.addEventListener("pointerdown", (ev) => { ev.preventDefault(); ev.stopPropagation(); commit(); });
+  row.addEventListener("click", (ev) => { if (ev.detail !== 0) return; ev.preventDefault(); commit(); });
+  return row;
+}
+
+async function openSpellPopover(view, issue, anchorX, anchorY, stateRef) {
   closeSpellPopover();
   const el = document.createElement("div");
   el.className = "hush-spellcheck-popover";
@@ -358,6 +415,13 @@ async function openSpellPopover(view, issue, anchorX, anchorY) {
     el.appendChild(list);
   }
 
+  // Ignore: the word stops being flagged everywhere until it's taken off
+  // the list in Settings > Proofread > Ignored Words.
+  if (stateRef) {
+    el.appendChild(popoverButton("hush-spellcheck-popover-row hush-spellcheck-popover-ignore", "Ignore",
+      () => { void ignoreSpellingWord(stateRef, issue.word); }));
+  }
+
   // Re-clamp now that the final height is known.
   requestAnimationFrame(() => {
     if (_popoverEl !== el) return;
@@ -404,7 +468,7 @@ export const spellcheckClickHandler = EditorView.domEventHandlers({
     _popoverPressedAt = Date.now();
     ev.preventDefault();
     ev.stopPropagation();
-    openSpellPopover(view, issue, ev.clientX, ev.clientY);
+    openSpellPopover(view, issue, ev.clientX, ev.clientY, _stateForIgnore);
     return true;
   },
   mousedown(ev) {

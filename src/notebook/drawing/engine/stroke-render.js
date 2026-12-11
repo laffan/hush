@@ -14,7 +14,7 @@ import {
   getStrokePoints,
   stampAngle,
 } from './stroke-geometry.js';
-import { BRUSH_DEFS, getModeComposite } from './stroke-atlas.js';
+import { BRUSH_DEFS, getBrushDef, getModeComposite } from './stroke-atlas.js';
 
 const { max, hypot } = Math;
 
@@ -29,16 +29,18 @@ const { max, hypot } = Math;
 // A transform fn (x, y) -> [x, y] is optional and applied to each
 // streamlined point — used by the preview pipeline to scale/translate
 // without mutating stroke.points until commit.
-export function stampStream(ctx, streamPts, size, tinted, spacingFrac, xform) {
+export function stampStream(ctx, streamPts, size, tinted, spacingFrac, xform, constantWidth = false) {
   if (!streamPts.length) return;
   const { atlas, cell, variants } = tinted;
   const halfSize = size * 0.5;
+  // Hush delta #43: a constant-width brush stamps at full pressure.
+  const flat = constantWidth;
   const spacing = max(0.6, size * spacingFrac);
   let stampIndex = 0;
   if (streamPts.length === 1) {
     const p = streamPts[0];
     const [x, y] = xform ? xform(p.point[0], p.point[1]) : p.point;
-    const r = halfSize * (0.6 + 0.4 * p.pressure);
+    const r = flat ? halfSize : halfSize * (0.6 + 0.4 * p.pressure);
     const sx = (stampIndex % variants) * cell;
     const ang = stampAngle(stampIndex);
     ctx.save();
@@ -64,7 +66,7 @@ export function stampStream(ctx, streamPts, size, tinted, spacingFrac, xform) {
     while (d < segLen) {
       const t = d / segLen;
       const pressure = a.pressure + (b.pressure - a.pressure) * t;
-      const r = halfSize * (0.6 + 0.4 * pressure);
+      const r = flat ? halfSize : halfSize * (0.6 + 0.4 * pressure);
       const cx = ax + ux * d;
       const cy = ay + uy * d;
       const v = stampIndex % variants;
@@ -207,7 +209,7 @@ export function createRenderer({ doneCtx, hlCtx, clearCtx, getStrokes, getTinted
     sCtx.globalCompositeOperation = 'source-over';
     sCtx.globalAlpha = 1;
     sCtx.clearRect(rx, ry, rw, rh);
-    stampStream(sCtx, streamPts, stroke.size, tinted, options.spacing, xform);
+    stampStream(sCtx, streamPts, stroke.size, tinted, options.spacing, xform, !!getBrushDef(stroke.brush).constantWidth);
     sCtx.restore();
 
     // drawImage source rect is in scratch raw pixels; dest rect is in CSS
@@ -236,7 +238,7 @@ export function createRenderer({ doneCtx, hlCtx, clearCtx, getStrokes, getTinted
     const tinted = getTintedAtlas(brushId, stroke.color, stroke.size * hypot(m.a, m.b));
     const { composite, strokeAlpha } = getModeComposite(stroke.mode || 'normal');
     if (composite === 'source-over' && strokeAlpha === 1) {
-      stampStream(ctx, streamPts, stroke.size, tinted, options.spacing, xform);
+      stampStream(ctx, streamPts, stroke.size, tinted, options.spacing, xform, !!getBrushDef(brushId).constantWidth);
     } else {
       renderStrokeFlat(ctx, stroke, streamPts, tinted, xform, composite, strokeAlpha);
     }

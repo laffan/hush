@@ -241,7 +241,7 @@ export function createPdfViewer(container, opts = {}) {
       const wr = w.getBoundingClientRect();
       const ar = scrollArea.getBoundingClientRect();
       const left = scrollArea.scrollLeft + wr.left - ar.left + x * wr.width - scrollArea.clientWidth / 2;
-      const top = scrollArea.scrollTop + wr.top - ar.top + y * wr.height - scrollArea.clientHeight / 3;
+      const top = scrollArea.scrollTop + wr.top - ar.top + y * wr.height - scrollArea.clientHeight / 2;
       scrollArea.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: "smooth" });
     },
   });

@@ -33,6 +33,7 @@ export const ATLAS_WIDTH = ATLAS_CELL * ATLAS_VARIANTS;
 // Stroke composite behaviour lives in STROKE_MODES below, not here — any
 // brush can be used in any mode.
 //
+// constantWidth — true for a pen whose stamps ignore pressure.
 // fallbackShape — 'round' (soft radial gradient, default) or 'flat'
 //                (near-uniform alpha disc with a thin feather, reads like a
 //                chisel-tip marker). Used only until the PNG decodes.
@@ -41,7 +42,10 @@ export const BRUSH_DEFS = [
   { id: 'brush-2', name: 'Brush 2' },
   { id: 'brush-3', name: 'Brush 3' },
   { id: 'brush-4', name: 'Brush 4' },
-  { id: 'brush-5', name: 'Brush 5' },
+  // Hush delta #43: Brush 5 — the round stamp the second brush slot (the
+  // red marking-up pen) carries — is a fixed-width pen: every stamp at
+  // full size whatever the Pencil's pressure (stroke-render.js#stampStream).
+  { id: 'brush-5', name: 'Brush 5', constantWidth: true },
   { id: 'brush-highlighter', name: 'Highlighter', fallbackShape: 'flat' },
 ];
 

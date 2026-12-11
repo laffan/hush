@@ -522,6 +522,12 @@ pub struct AppSettings {
     pub notebook_proof_wheel_x: Option<f64>,
     #[serde(default)]
     pub notebook_proof_wheel_y: Option<f64>,
+    /// The proofread page rail, when it has been dragged off the right
+    /// edge to float: `{ x, y, w, h }` in px from the top-left of the box
+    /// hosting the canvas. `None` means docked. Opaque JSON — JS owns the
+    /// shape and clamps it back inside a host that has since shrunk.
+    #[serde(default)]
+    pub notebook_proof_rail_float: Option<serde_json::Value>,
     /// Routing mode for flowchart arrows on the notebook canvas. Either
     /// "closest" (pick the nearest pair of cardinal edges) or "horizontal"
     /// (always exit the parent's right side and enter the child's left).
@@ -830,6 +836,10 @@ pub struct AppSettings {
     pub proofread_disabled_rules: Vec<String>,
     #[serde(default)] // Spellcheck (spellbook) — persisted; ~10 ms load.
     pub spellcheck_mode: bool,
+    // Words Spellcheck never flags (lower-cased) — the popover's Ignore,
+    // edited in Settings > Proofread > Ignored Words.
+    #[serde(default)]
+    pub spellcheck_ignored_words: Vec<String>,
     // The system's own spelling (and, on the Mac, grammar) underlines in
     // doc surfaces — WebKit's checker, let through by `spellcheck="true"`.
     #[serde(default = "default_true")]
@@ -1056,6 +1066,7 @@ impl Default for AppSettings {
             scroll_position: None,
             proofread_disabled_rules: default_proofread_disabled_rules(),
             spellcheck_mode: false,
+            spellcheck_ignored_words: Vec::new(),
             system_text_checks: true,
             notebook_appearance_mode: default_notebook_appearance(),
             notebook_theme_id: default_notebook_theme(),
@@ -1071,6 +1082,7 @@ impl Default for AppSettings {
             notebook_proof_rail_visible: true,
             notebook_proof_wheel_x: None,
             notebook_proof_wheel_y: None,
+            notebook_proof_rail_float: None,
             flow_connect_mode: default_flow_connect_mode(),
             notebook_text_styles: Vec::new(),
             last_notebook_id: None,

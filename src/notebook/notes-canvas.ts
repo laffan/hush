@@ -5,6 +5,7 @@ import { DrawingState } from "./state";
 import { render } from "./renderer";
 import { bindInputEvents, type NotebookShortcuts } from "./input-handler";
 import { createToolbar } from "./ui/toolbar";
+import { createUndoRedoButtons } from "./ui/undo-redo-buttons";
 import { createReorderBanner } from "./ui/reorder-banner";
 import { createSelectionToolbar } from "./ui/selection-toolbar";
 import { createShelfPanel, type ShelfPanelEl } from "./ui/shelf-panel";
@@ -13,6 +14,7 @@ import { createTextEditor } from "./ui/text-editor";
 import { createBrainstormInput } from "./ui/brainstorm-input";
 import { createGrabPopup } from "./ui/grab-popup";
 import { createProofHoldMenu } from "./ui/proof-hold-menu";
+import { installProofClickFind } from "./proof-words";
 import { offerProofHoldMenu } from "./proof-hold";
 import { createProofThumbnails, type ProofThumbnailRail } from "./ui/proof-thumbnails";
 import { createProofScrollWheel, type ProofScrollWheel } from "./ui/proof-scrollwheel";
@@ -286,6 +288,8 @@ export class NotesCanvas {
   /** Undoes a caret-follow scroll of a hidden-overflow box around the
    *  canvas (scroll-guard.ts). */
   private _cleanupScrollGuard: (() => void) | null = null;
+  private _cleanupProofFind: (() => void) | null = null;
+  private _cleanupOverlayWheel: (() => void) | null = null;
   private _shelfPanel: HTMLElement | null = null;
   private _shelfResizer: HTMLElement | null = null;
   private _shelfRightInsetCleanup: (() => void) | null = null;
@@ -659,6 +663,8 @@ export class NotesCanvas {
     const bottomToolbar = createToolbar(this.state);
     container.appendChild(bottomToolbar);
     const drawingChrome = createDrawingToolPanel(this.state, this._drawingLayer, bottomToolbar);
+    // Undo / Redo close the bar — after the drawing tools, so last.
+    bottomToolbar.appendChild(createUndoRedoButtons(this.state));
     container.appendChild(drawingChrome.flyout);
     container.appendChild(drawingChrome.dragTab);
     const bgFixed = createBgSettingsFixedButton(this.state);
@@ -726,6 +732,20 @@ export class NotesCanvas {
       releaseOutsideFocus(this.container);
     }, true);
     this._cleanupScrollGuard = installScrollGuard(this.container);
+    // A click on a proof page finds its words in the open panes (proof-words.ts).
+    this._cleanupProofFind = installProofClickFind(this.state, this.container);
+    // In pen mode the drawing layer's wrapper takes the pointer, so a
+    // trackpad or mouse-wheel scroll over the page landed on it rather
+    // than on the canvas and went nowhere — on iPad, where a proof is
+    // read with the Pencil out, trackpad scrolling simply stopped. Hand
+    // those wheels to the canvas's own handler, as if they had hit it.
+    const onOverlayWheel = (e: WheelEvent) => {
+      if (e.defaultPrevented || e.target === this._canvas) return;
+      if (!(e.target instanceof Element) || !e.target.closest(".notebook-drawing-wrapper")) return;
+      this.state.handleWheel(e);
+    };
+    this.container.addEventListener("wheel", onOverlayWheel, { passive: false });
+    this._cleanupOverlayWheel = () => this.container.removeEventListener("wheel", onOverlayWheel);
     // Claim active-canvas status on mount so window-scoped clipboard
     // handlers route to this instance even before any pointerdown. If a
     // pane mounts later it will steal the slot on its first pointer
@@ -1129,6 +1149,8 @@ export class NotesCanvas {
     if (this._cleanupDropTarget) this._cleanupDropTarget();
     if (this._cleanupPaneListener) { this._cleanupPaneListener(); this._cleanupPaneListener = null; }
     if (this._cleanupScrollGuard) { this._cleanupScrollGuard(); this._cleanupScrollGuard = null; }
+    if (this._cleanupProofFind) { this._cleanupProofFind(); this._cleanupProofFind = null; }
+    if (this._cleanupOverlayWheel) { this._cleanupOverlayWheel(); this._cleanupOverlayWheel = null; }
     if (this._shelfRightInsetCleanup) { this._shelfRightInsetCleanup(); this._shelfRightInsetCleanup = null; }
     if (this._drawingLayer) { this._drawingLayer.destroy(); this._drawingLayer = null; }
     if (this._proofRail) { this._proofRail.destroy(); this._proofRail = null; }

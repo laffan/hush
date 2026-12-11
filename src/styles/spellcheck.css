@@ -79,3 +79,11 @@
   opacity: 0.6;
   font-style: italic;
 }
+
+/* Ignore: set apart from the suggestions by a hairline. */
+.hush-spellcheck-popover-ignore {
+  margin-top: 4px;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 0 0 5px 5px;
+  opacity: 0.8;
+}

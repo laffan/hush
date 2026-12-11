@@ -42,6 +42,9 @@ export async function bootAppState(IS_TAURI) {
     const { openWikilink, openWikilinkAsPane } = await phase("wikilink hooks", () => import("./links/wikilink-index.js"));
     window.__hushOpenWikilink = (title) => { void openWikilink(state, title); };
     window.__hushOpenWikilinkAsPane = (title) => { void openWikilinkAsPane(state, title); };
+    // Click-to-find on a proofread notebook (notebook/proof-words.ts).
+    const { installProofFind } = await phase("proof find hook", () => import("./pane/proof-find.js"));
+    installProofFind();
   }
   // Start the activity log before anything can go wrong — boot is the
   // stretch we most often need a trail for, and it's the stretch no

@@ -39,6 +39,8 @@ function wantsFollow(update) {
     if (tr.scrollIntoView) return false;
     if (tr.annotation(programmaticChange)) return false;
     if (tr.isUserEvent("select.pointer")) return false;
+    // A find step scrolls its hit to the middle itself (quick-find.js).
+    if (tr.isUserEvent("select.search")) return false;
   }
   // Select All puts the head at the end of the document, and following
   // it there would throw the reader to the last page.

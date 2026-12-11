@@ -1169,3 +1169,22 @@ html.phone .settings-panel {
 .debug-log-warn .debug-log-message { color: var(--debug-warn); }
 .debug-log-error .debug-log-source,
 .debug-log-error .debug-log-message { color: var(--debug-error); }
+
+/* Proofread → Ignored Words: an add field and one row per word. */
+.proofread-ignore-add.settings-row { justify-content: flex-start; gap: 8px; border-bottom: none; }
+.proofread-ignore-add input[type="text"] { flex: 1; }
+.proofread-ignore-add button,
+.proofread-ignore-remove {
+  padding: 5px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--tab-hover);
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 12px;
+}
+.proofread-ignore-add button:hover,
+.proofread-ignore-remove:hover { background: var(--tab-active); }
+.proofread-ignore-list { margin-top: 4px; }
+.proofread-ignore-row.settings-row { padding: 5px 0; }
+.proofread-ignore-word { font-size: 14px; color: var(--fg); }

@@ -19,7 +19,7 @@
  * don't branch on format. Encoding always emits the new envelope.
  */
 
-import type { Shape, Layer, NotebookBookmark, Camera, BackgroundPattern, ProofMeta, Split } from "./types";
+import type { Shape, Layer, NotebookBookmark, Camera, BackgroundPattern, ProofMeta, ProofWord, Split } from "./types";
 import { normalizeBookmarks, pinsToBookmarks } from "./bookmark-model";
 import type { FlowEdge } from "./flowchart";
 
@@ -149,6 +149,12 @@ function isSplit(v: unknown): boolean {
     && typeof s.b === "number" && Number.isFinite(s.b);
 }
 
+/** Keep only well-formed `[text, x, y, w, h]` entries. */
+function parseProofWords(v: unknown[]): ProofWord[] {
+  return v.filter((w): w is ProofWord => Array.isArray(w) && w.length === 5 && typeof w[0] === "string"
+    && typeof w[1] === "number" && typeof w[2] === "number" && typeof w[3] === "number" && typeof w[4] === "number");
+}
+
 function parseProof(v: unknown): ProofMeta | undefined {
   if (!v || typeof v !== "object") return undefined;
   const p = v as Record<string, unknown>;
@@ -162,6 +168,8 @@ function parseProof(v: unknown): ProofMeta | undefined {
       height: typeof pg.height === "number" ? pg.height : 0,
       width: typeof pg.width === "number" ? pg.width : 0,
       thumbDataUrl: typeof pg.thumbDataUrl === "string" ? pg.thumbDataUrl : "",
+      ...(typeof pg.sourcePage === "number" ? { sourcePage: pg.sourcePage } : {}),
+      ...(Array.isArray(pg.words) ? { words: parseProofWords(pg.words) } : {}),
     }));
   if (!pages.length) return undefined;
   return {

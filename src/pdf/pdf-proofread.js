@@ -34,6 +34,7 @@
  */
 
 import { getPdfjs, PDFJS_ASSETS } from "./pdfjs-loader.js";
+import { extractPageWords } from "./pdf-proof-words.js";
 import { drawAnnotationsOnPage, loadPdfAnnotations } from "./pdf-annot-raster.js";
 
 const IS_TAURI = typeof window !== "undefined" && window.__TAURI_INTERNALS__;
@@ -213,6 +214,9 @@ export async function buildProofNotebookContent(bytes, sourceName, sourcePdfFile
       const page = await doc.getPage(pageNumber);
       // Zotero indexes pages from 0; `pageNumber` is pdfjs's 1-based one.
       const raster = await rasterizePage(page, annotations, pageNumber - 1);
+      // The page's words and where they sit, for click-to-find in the
+      // Docs open beside the proof (pdf-proof-words.js).
+      const words = await extractPageWords(pdfjs, page);
       // pdfjs caches per-page render state; the proof never revisits a
       // page, so hand it back immediately.
       page.cleanup();
@@ -240,6 +244,8 @@ export async function buildProofNotebookContent(bytes, sourceName, sourcePdfFile
         height: raster.height,
         width: raster.width,
         thumbDataUrl: raster.thumbDataUrl,
+        sourcePage: pageNumber,
+        words,
       });
       for (const bm of bookmarks) {
         if (bm.page !== pageNumber) continue;

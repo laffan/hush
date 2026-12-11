@@ -375,23 +375,52 @@ function attachReorder(popover) {
   });
 }
 
+/** A section heading drags its desks with it: the heading plus every
+ *  desk row after it up to the next heading. A desk drags alone. */
+function dragGroup(rows, row) {
+  if (!row.dataset.sectionId) return [row];
+  const group = [row];
+  for (let i = rows.indexOf(row) + 1; i < rows.length && !rows[i].dataset.sectionId; i++) group.push(rows[i]);
+  return group;
+}
+
 function startRowDrag(popover, row) {
   const body = row.parentElement;
   if (!body) return;
-  row.classList.add("dragging");
   const dataRows = () => [...body.querySelectorAll(".desk-switcher-row[data-desk-id], .desk-switcher-section")];
+  const group = dragGroup(dataRows(), row);
+  const isSection = !!row.dataset.sectionId;
+  group.forEach((r) => r.classList.add("dragging"));
+  const place = (before) => {
+    const addRow = body.querySelector(".desk-switcher-add");
+    for (const r of group) {
+      if (before) body.insertBefore(r, before);
+      else if (addRow) body.insertBefore(r, addRow);
+      else body.appendChild(r);
+    }
+  };
   const onMove = (e) => {
+    // A heading only lands at another heading (or the end): dropped among
+    // another heading's desks, it would take the desks below the drop
+    // point as its own.
     const target = dataRows().find((r) => {
-      if (r === row) return false;
+      if (group.includes(r)) return false;
+      if (isSection && !r.dataset.sectionId) return false;
       const rect = r.getBoundingClientRect();
       return e.clientY < rect.top + rect.height / 2;
     });
-    if (target) { body.insertBefore(row, target); return; }
-    const addRow = body.querySelector(".desk-switcher-add");
-    if (addRow) body.insertBefore(row, addRow); else body.appendChild(row);
+    if (target) { place(target); return; }
+    if (isSection) {
+      // Go to the end only once the pointer is past the last row, so a
+      // short drag inside the last section doesn't throw the group down.
+      const others = dataRows().filter((r) => !group.includes(r));
+      const last = others[others.length - 1];
+      if (last && e.clientY < last.getBoundingClientRect().bottom) return;
+    }
+    place(null);
   };
   const onUp = () => {
-    row.classList.remove("dragging");
+    group.forEach((r) => r.classList.remove("dragging"));
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     const items = dataRows().map((r) => (r.dataset.sectionId

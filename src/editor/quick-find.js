@@ -381,9 +381,13 @@ function applyCurrent() {
   // Select the match in the editor (focus stays in the input so the user
   // can keep refining the query) and scroll it to the vertical centre so the
   // active hit lands somewhere the reader's eye is already aiming.
+  // `select.search` tells caret-follow to stand aside: typing in the
+  // find field counts as a keystroke, and its "nearest" follow-up scroll
+  // replaced this one, leaving the hit at the window's edge.
   activeView.dispatch({
     selection: EditorSelection.single(m.from, m.to),
     effects: EditorView.scrollIntoView(m.from, { y: "center" }),
+    userEvent: "select.search",
   });
   setFindHighlights(activeView, matches, currentIdx);
   updateCount();

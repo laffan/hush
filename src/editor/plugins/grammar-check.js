@@ -178,9 +178,15 @@ export function createGrammarCheckPlugin(stateRef) {
         if (!s || !s.issues.length) return Decoration.none;
         const docLen = this.view.state.doc.length;
         const builder = new RangeSetBuilder();
+        // A word on the spelling ignore list (Settings > Proofread >
+        // Ignored Words) isn't flagged here either when a lint covers
+        // exactly that word.
+        const ignoreList = stateRef.settings?.spellcheckIgnoredWords;
+        const ignored = new Set(Array.isArray(ignoreList) ? ignoreList.map((w) => String(w).toLowerCase()) : []);
         const sorted = [...s.issues].sort((a, b) => a.from - b.from);
         for (const issue of sorted) {
           if (issue.from < 0 || issue.to > docLen || issue.from >= issue.to) continue;
+          if (ignored.size && ignored.has(this.view.state.doc.sliceString(issue.from, issue.to).toLowerCase())) continue;
           builder.add(
             issue.from,
             issue.to,

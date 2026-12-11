@@ -1,5 +1,5 @@
 /**
- * A finger held still on a proofread notebook asks "Split or Grab?".
+ * A finger held still on a proofread notebook asks "Split, Grab or Find?".
  *
  * Splitting and grabbing are the two things a proof is for, and on an
  * iPad both tools sat at the far end of the toolbar. A long press is the
@@ -11,6 +11,8 @@
  *     tool, so the line can be dragged open at once (or the next drag
  *     cuts and opens another).
  *   - Grab arms the Grab tool; the next drag sweeps the band.
+ *   - Find looks up the words under the finger in the document panes
+ *     open alongside (proof-words.ts).
  *
  * Only with nothing selected: a live selection turns a held finger into
  * the selection's mover (README-NOTEBOOK, "Selection"), and that stays.
@@ -23,6 +25,7 @@
 import type { DrawingState } from "./state";
 import { screenToCanvas } from "./utils";
 import { createSplitAt } from "./state-splits";
+import { findProofTextAt } from "./proof-words";
 
 export interface ProofHoldMenu {
   /** Where the finger was, in client px — the menu's anchor. */
@@ -52,11 +55,12 @@ export function dismissProofHoldMenu(state: DrawingState): void {
 }
 
 /** Act on the menu's choice. */
-export function chooseProofHoldAction(state: DrawingState, kind: "split" | "grab"): void {
+export function chooseProofHoldAction(state: DrawingState, kind: "split" | "grab" | "find"): void {
   const menu = state.proofHoldMenu;
   if (!menu) return;
   state.proofHoldMenu = null;
   state.notify("proofHoldMenu");
+  if (kind === "find") { findProofTextAt(state, menu.world, menu.client); return; }
   if (state.tool !== kind) state.dismissSplits();
   if (state.isPanning) { state.isPanning = false; state.notify("isPanning"); }
   state.tool = kind;
